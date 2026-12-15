@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Открытый урок • Логические схемы</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css">
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/circuit.js"></script>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+  <canvas id="bgCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+  <canvas id="confettiCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+
+  <!-- Загрузка -->
+  <div id="loading" class="relative z-10 flex-1 flex flex-col items-center justify-center gap-4">
+    <div class="w-16 h-16 rounded-full border-4 border-cyan-400/30 border-t-cyan-300 animate-spin"></div>
+    <p class="text-slate-300 font-semibold">Подключаемся к уроку…</p>
+    <p id="loadError" class="hidden text-rose-300 text-sm max-w-md text-center"></p>
+  </div>
+
+  <!-- Шапка ученика -->
+  <header id="topBar" class="hidden relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-5 pt-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="meEmoji" class="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl shrink-0">🙂</div>
+      <div class="min-w-0">
+        <div id="meName" class="font-display font-black text-base sm:text-lg text-white truncate">—</div>
+        <div id="meTeam" class="text-xs font-bold text-slate-400">Команда ещё не выбрана</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="scoreBox" class="flex items-center gap-1.5 bg-space-950/75 px-2 py-1 rounded-xl border border-white/10 text-sm font-display font-black"></div>
+      <span id="connDot" class="w-3 h-3 rounded-full bg-amber-400" title="Связь"></span>
+    </div>
+  </header>
+
+  <main id="view" class="hidden relative z-10 flex-1 w-full max-w-6xl mx-auto p-3 sm:p-5 flex flex-col"></main>
+
+  <!-- Выбор фамилии -->
+  <section id="pickScreen" class="hidden relative z-10 flex-1 w-full max-w-5xl mx-auto p-4 sm:p-8 flex flex-col gap-6">
+    <div class="text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-xs font-bold tracking-widest uppercase mb-3">Открытый урок • 9 класс</div>
+      <h1 class="font-display font-black text-3xl sm:text-5xl text-white leading-tight">Построение <span class="text-cyan-300 glow-cyan-text">логических схем</span></h1>
+      <p class="text-slate-300 mt-3 text-base sm:text-lg">Найди свою фамилию и нажми на неё</p>
+    </div>
+    <div id="pickGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    <p id="pickError" class="text-center text-rose-300 font-semibold hidden"></p>
+  </section>
+
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl glass-panel border border-cyan-400/40 text-sm text-white font-medium shadow-xl translate-y-24 opacity-0 transition-all duration-300 pointer-events-none"></div>
+
+<script>
+/* =====================================================================
+ * Страница ученика
+ * ===================================================================== */
+const MY_KEY = 'lesson_my_student';
+let myId = +((Store.mode === 'live' ? localStorage : sessionStorage).getItem(MY_KEY) || 0) || null;
+const myStore = (Store.mode === 'live' ? localStorage : sessionStorage);
+let lastHtml = '';
+let mountedKey = '';
+let quizTimer = { seq: null, end: 0, iv: null };
+let editor = null, editorTaskKey = null, practiceTaskIdx = 0, lastCheck = null;
+let raceFeedback = null;
+let lastTeam = null;
+let soundOn = true, audioCtx = null;
+
+const $ = id => document.getElementById(id);
+const D = () => Store.data;
+const S = () => Store.data.lesson || {};
+const me = () => D().students.find(s => s.id === myId);
+
+/* ------------------------------ звук ------------------------------ */
+function beep(freqs, dur = 0.12, type = 'triangle', gap = 0.09) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime;
+    freqs.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + i * gap);
+      g.gain.exponentialRampToValueAtTime(0.18, t0 + i * gap + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * gap + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + i * gap); o.stop(t0 + i * gap + dur + 0.05);
+    });
+  } catch (e) {}
+}
+const sndGood = () => beep([523, 659, 784, 1047]);
+const sndBad = () => beep([220, 165], 0.22, 'sawtooth', 0.14);
+const sndTap = () => beep([880], 0.06, 'sine');
+
+function toast(msg) {
+  const t = $('toastBox'); t.textContent = msg;
+  t.classList.remove('translate-y-24', 'opacity-0');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('translate-y-24', 'opacity-0'), 2600);
+}
+
+/* ------------------------------ выбор фамилии ------------------------------ */
+function renderPick() {
+  $('pickScreen').classList.remove('hidden');
+  $('topBar').classList.add('hidden');
+  $('view').classList.add('hidden');
+  const html = D().students.filter(s => s.present).map(s => {
+    const busy = !!s.joined_at;
+    return `<button data-id="${s.id}" ${busy ? 'disabled' : ''}
+      class="pick-btn group px-4 py-4 rounded-2xl border text-left flex items-center gap-3 transition-all
+      ${busy ? 'bg-white/[0.03] border-white/5 opacity-40 cursor-not-allowed' : 'glass-panel border-white/15 hover:border-cyan-400 hover:shadow-[0_0_25px_rgba(0,240,255,.25)] hover:-translate-y-0.5 cursor-pointer'}">
+      <span class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-2xl shrink-0">${busy ? (s.emoji || '✅') : '👤'}</span>
+      <span class="font-display font-bold text-lg text-white leading-tight">${escapeHtml(s.name)}</span>
+      ${busy ? '<span class="ml-auto text-xs text-slate-400 font-semibold">уже вошёл</span>' : ''}
+    </button>`;
+  }).join('');
+  if ($('pickGrid').innerHTML !== html) $('pickGrid').innerHTML = html;
+}
+$('pickGrid').addEventListener('click', async e => {
+  const b = e.target.closest('.pick-btn'); if (!b || b.disabled) return;
+  const id = +b.dataset.id;
+  const s = D().students.find(x => x.id === id);
+  if (!confirmPick(s)) return;
+  try {
+    await Store.claim(id);
+    myId = id; myStore.setItem(MY_KEY, id);
+    sndGood(); render();
+  } catch (err) {
+    $('pickError').textContent = /taken/.test(err.message) ? 'Эту фамилию уже выбрали на другом компьютере. Позови учителя.' : 'Не получилось войти: ' + err.message;
+    $('pickError').classList.remove('hidden');
+  }
+});
+function confirmPick(s) {
+  // Простое подтверждение без системного окна: второй клик в течение 3 секунд
+  if (confirmPick._id === s.id && Date.now() - confirmPick._t < 3000) return true;
+  confirmPick._id = s.id; confirmPick._t = Date.now();
+  toast(`Это ты, ${s.name.split(' ')[1] || s.name}? Нажми ещё раз, чтобы войти.`);
+  return false;
+}
+
+/* ------------------------------ шапка ------------------------------ */
+function teamClass(t) { return t === 1 ? 'text-cyan-300' : 'text-purple-300'; }
+function renderTop() {
+  const m = me(); if (!m) return;
+  $('topBar').classList.remove('hidden');
+  $('meEmoji').textContent = m.emoji || '🙂';
+  $('meName').textContent = m.name;
+  if (m.team) {
+    $('meTeam').innerHTML = `<span class="${teamClass(m.team)}">Команда «${escapeHtml(teamName(S(), m.team))}»</span>`;
+    $('meEmoji').className = `w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-3xl shrink-0 ${m.team === 1 ? 'team1-bg' : 'team2-bg'}`;
+  } else {
+    $('meTeam').textContent = 'Команда ещё не выбрана';
+  }
+  const sc = computeScores(D());
+  $('scoreBox').innerHTML = [1, 2].map(t => `<span class="px-2 py-0.5 rounded-lg ${t === 1 ? 'bg-cyan-500/15 border border-cyan-400/35 text-cyan-200' : 'bg-purple-500/15 border border-purple-400/35 text-purple-200'} ${m.team === t ? 'ring-2 ring-white/60' : ''}">${escapeHtml(teamName(S(), t))}: <span class="text-white">${sc[t].total}</span></span>`).join('');
+  $('connDot').className = 'w-3 h-3 rounded-full ' + (Store.connected ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]' : 'bg-amber-400 animate-pulse');
+}
+
+/* ------------------------------ этапы ------------------------------ */
+function setView(html) {
+  if (html === lastHtml) return false;
+  lastHtml = html; mountedKey = '';
+  $('view').innerHTML = html;
+  return true;
+}
+
+function waitCard(icon, title, text) {
+  return `<div class="flex-1 flex flex-col items-center justify-center text-center gap-4 py-10">
+    <div class="text-7xl floaty">${icon}</div>
+    <h2 class="font-display font-black text-3xl sm:text-4xl text-white">${title}</h2>
+    <p class="text-slate-300 text-lg max-w-xl">${text}</p></div>`;
+}
+
+function viewTeams() {
+  const m = me();
+  if (!m.team) {
+    return `<div class="flex-1 flex flex-col items-center justify-center text-center gap-6 py-8">
+      <div class="relative w-48 h-48 rounded-3xl glass-panel border-2 border-cyan-400/50 flex items-center justify-center overflow-hidden pulse-ring">
+        <span class="text-[110px] leading-none">${m.emoji || '🙂'}</span><div class="scan-line"></div></div>
+      <div>
+        <p class="text-cyan-300 font-bold uppercase tracking-widest text-sm mb-2">Твой стикер на уроке</p>
+        <h2 class="font-display font-black text-3xl sm:text-4xl text-white">ИИ-сканер распределяет команды…</h2>
+        <p class="text-slate-300 text-lg mt-2">Смотри на большой экран. Скоро здесь появится твоя команда!</p>
+      </div></div>`;
+  }
+  const t = m.team;
+  const mates = D().students.filter(s => s.team === t && s.present);
+  return `<div class="flex-1 flex flex-col items-center justify-center gap-6 py-6">
+    <div class="pop-in w-full max-w-3xl rounded-[2rem] border-4 ${t === 1 ? 'team1-bg shadow-[0_0_60px_rgba(0,240,255,.45)]' : 'team2-bg shadow-[0_0_60px_rgba(181,55,242,.45)]'} p-8 sm:p-12 text-center">
+      <p class="text-white/80 font-bold uppercase tracking-[0.3em] text-sm sm:text-base">Ты в команде</p>
+      <h2 class="font-display font-black text-6xl sm:text-8xl text-white my-4 ${t === 1 ? 'glow-cyan-text' : 'glow-purple-text'}">${escapeHtml(teamName(S(), t))}</h2>
+      <div class="text-8xl my-2">${m.emoji || ''}</div>
+      <p class="text-white/80 text-lg">${t === 1 ? 'Твой цвет — <b class="text-cyan-200">бирюзовый</b>' : 'Твой цвет — <b class="text-purple-200">фиолетовый</b>'}</p>
+    </div>
+    <div class="w-full max-w-3xl glass-panel rounded-2xl p-4">
+      <p class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Твоя команда</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${mates.map(s => `<div class="flex items-center gap-2 px-3 py-2 rounded-xl ${t === 1 ? 'bg-cyan-500/15 border border-cyan-400/30' : 'bg-purple-500/15 border border-purple-400/30'}"><span class="text-2xl">${s.emoji || '🙂'}</span><span class="text-sm font-semibold text-white truncate">${escapeHtml(s.name)}</span></div>`).join('')}</div>
+    </div></div>`;
+}
+
+/* ------------------------------ блиц ------------------------------ */
+const SHAPES = ['▲', '◆', '●', '■'];
+function viewQuiz() {
+  const st = S();
+  const q = QUIZ_QUESTIONS.find(x => x.id === st.quiz_q);
+  if (!q || st.quiz_phase === 'idle') {
+    return waitCard('🧠', 'Логический блиц', 'Смотри на экран: учитель выбирает вопрос. Голос каждого важен — ответ команды решает большинство!');
+  }
+  const myVote = D().votes.find(v => v.student_id === myId && v.question_id === q.id);
+  const phase = st.quiz_phase;
+  const head = `<div class="flex items-center justify-between gap-3 mb-3">
+    <div class="flex items-center gap-2"><span class="px-3 py-1 rounded-lg bg-white/10 font-display font-black text-white">Вопрос ${q.num}</span>
+    <span class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-xs font-bold text-cyan-200 uppercase">${escapeHtml(q.category)}</span></div>
+    ${phase === 'voting' ? `<div class="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-space-950/80 border border-amber-400/50"><span class="text-amber-300">⏱</span><span id="qTimer" class="font-display font-black text-2xl text-white w-8 text-center">${QUIZ_SECONDS}</span></div>` : ''}
+  </div>`;
+  const body = `<h2 class="font-display font-bold text-xl sm:text-2xl text-white text-center leading-snug mb-3">${escapeHtml(q.question)}</h2>
+    <div class="w-full flex items-center justify-center bg-space-950/70 rounded-2xl border border-white/10 p-3 mb-4 [&_svg]:max-h-[170px]">${q.svg}</div>`;
+  if (phase === 'ready') {
+    return `<div class="glass-panel rounded-3xl p-4 sm:p-6">${head}${body}
+      <div class="text-center py-4"><p class="font-display font-black text-2xl text-amber-300 animate-pulse">Приготовься… сейчас откроются ответы!</p></div></div>`;
+  }
+  const reveal = phase === 'reveal';
+  const opts = q.options.map((o, i) => {
+    let cls = `opt-btn opt-${i} rounded-2xl p-4 sm:p-5 flex items-center gap-3 text-left text-white font-bold text-lg sm:text-xl min-h-[76px]`;
+    if (myVote && myVote.option === i) cls += ' chosen';
+    if (reveal) {
+      if (i === q.correctIndex) cls += ' ring-4 ring-emerald-300';
+      else cls += ' dim';
+    } else if (myVote && myVote.option !== i) cls += ' opacity-70';
+    return `<button data-opt="${i}" ${reveal ? 'disabled' : ''} class="${cls}">
+      <span class="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center text-xl shrink-0">${SHAPES[i]}</span>
+      <span class="leading-snug">${escapeHtml(o)}</span>
+      ${reveal && i === q.correctIndex ? '<span class="ml-auto text-2xl">✓</span>' : ''}</button>`;
+  }).join('');
+  let foot = '';
+  if (!reveal) {
+    foot = myVote
+      ? `<p class="text-center text-emerald-300 font-bold mt-4 text-lg">✓ Голос принят! Можно передумать, пока идёт время.</p>`
+      : `<p class="text-center text-slate-300 font-semibold mt-4">Выбери ответ. Ответ команды — тот, за который больше всего голосов.</p>`;
+  } else {
+    const m = me();
+    const res = (st.quiz_results || {})[q.id];
+    const mineOk = myVote && myVote.option === q.correctIndex;
+    let teamLine = '';
+    if (m.team && res) {
+      const maj = res.maj && res.maj[m.team];
+      if (maj === 'tie') teamLine = `<p class="text-amber-300 font-bold">Голоса твоей команды разделились — балл не начислен.</p>`;
+      else if (maj === null || maj === undefined) teamLine = `<p class="text-slate-300 font-bold">Твоя команда не проголосовала.</p>`;
+      else teamLine = res[m.team] ? `<p class="text-emerald-300 font-black text-xl">Команда выбрала «${SHAPES[maj]}» — ВЕРНО! +1 балл 🎉</p>` : `<p class="text-rose-300 font-bold text-lg">Команда выбрала «${SHAPES[maj]}» — неверно.</p>`;
+    }
+    foot = `<div class="mt-4 rounded-2xl p-4 border ${mineOk ? 'border-emerald-400/50 bg-emerald-950/40' : 'border-rose-400/40 bg-rose-950/30'} text-center space-y-1">
+      <p class="font-display font-black text-2xl ${mineOk ? 'text-emerald-300' : 'text-rose-300'}">${myVote ? (mineOk ? 'Ты ответил(а) верно!' : 'Твой ответ неверный') : 'Ты не успел(а) проголосовать'}</p>
+      ${teamLine}
+      <p class="text-slate-300 text-sm"><b class="text-cyan-300">Пояснение:</b> ${escapeHtml(q.explanation)}</p></div>`;
+  }
+  return `<div class="glass-panel rounded-3xl p-4 sm:p-6">${head}${body}<div id="optGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">${opts}</div>${foot}</div>`;
+}
+function syncQuizTimer() {
+  const st = S();
+  if (st.quiz_phase === 'voting' && quizTimer.seq !== st.quiz_seq) {
+    quizTimer.seq = st.quiz_seq;
+    quizTimer.end = Date.now() + QUIZ_SECONDS * 1000;
+    beep([660, 880], 0.1);
+  }
+  const el = $('qTimer');
+  if (el) {
+    const left = Math.max(0, Math.ceil((quizTimer.end - Date.now()) / 1000));
+    el.textContent = left;
+    el.className = 'font-display font-black text-2xl w-8 text-center ' + (left <= 5 ? 'text-rose-400' : 'text-white');
+  }
+}
+setInterval(syncQuizTimer, 250);
+$('view').addEventListener('click', async e => {
+  const b = e.target.closest('[data-opt]');
+  if (!b || b.disabled || S().stage !== 2) return;
+  const opt = +b.dataset.opt;
+  sndTap();
+  try { await Store.vote(myId, S().quiz_q, opt); render(); }
+  catch (err) { toast(/closed/.test(err.message) ? 'Голосование уже закрыто' : 'Ошибка: ' + err.message); }
+});
+
+/* ------------------------------ практика ------------------------------ */
+function myVariant(task) { const m = me(); return task.variants[m.team || 1]; }
+function subFor(taskId) { return D().submissions.find(s => s.student_id === myId && s.task_id === taskId); }
+
+function truthTableHtml(v) {
+  const n = v.inputs.length, rows = [];
+  for (let mask = 0; mask < (1 << n); mask++) {
+    const vals = v.inputs.map((_, i) => (mask >> (n - 1 - i)) & 1);
+    rows.push(`<tr>${vals.map(x => `<td class="px-3 py-1 text-center">${x}</td>`).join('')}<td class="px-3 py-1 text-center font-black text-amber-300">${v.fn(...vals.map(Boolean)) ? 1 : 0}</td></tr>`);
+  }
+  return `<table class="font-display text-lg text-white border border-white/20 rounded-xl overflow-hidden"><thead class="bg-white/10"><tr>${v.inputs.map(x => `<th class="px-3 py-1">${x}</th>`).join('')}<th class="px-3 py-1 text-amber-300">F</th></tr></thead><tbody class="divide-y divide-white/10">${rows.join('')}</tbody></table>`;
+}
+
+function renderPractice() {
+  const st = S(), m = me();
+  if (!st.practice_open) {
+    const solved = PRACTICE_TASKS.filter(t => subFor(t.id)?.correct).length;
+    setView(waitCard('🛠️', 'Практика: конструктор схем', solved ? `Практика завершена. Ты собрал(а) верно ${solved} из ${PRACTICE_TASKS.length} схем!` : 'Скоро откроется конструктор: ты будешь собирать схемы из элементов И, ИЛИ, НЕ.'));
+    editor = null; editorTaskKey = null;
+    return;
+  }
+  if (!m.team) { setView(waitCard('⏳', 'Ждём распределения', 'Учитель ещё не определил твою команду.')); return; }
+  const task = PRACTICE_TASKS[practiceTaskIdx];
+  const v = myVariant(task);
+  const key = `practice:${task.id}:${m.team}`;
+  if (mountedKey !== key || !editor) {
+    lastHtml = ''; mountedKey = key;
+    $('view').innerHTML = `
+      <div class="flex flex-col gap-3 flex-1 min-h-0">
+        <div id="taskTabs" class="flex flex-wrap items-center gap-2"></div>
+        <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-amber-300 uppercase tracking-wider">Задание ${task.id} • ${task.title} • ${task.points} ${task.points === 1 ? 'балл' : 'балла'} команде</p>
+            <p class="font-display font-black text-2xl sm:text-3xl text-white mt-1">${escapeHtml(v.formula)}</p>
+            <p class="text-sm text-slate-400 mt-1">Собери схему: добавь элементы, протяни провода от <b class="text-amber-300">жёлтых выходов</b> к <b class="text-sky-300">синим входам</b>. Нажми на A/B/C, чтобы проверить сигналы.</p>
+          </div>
+          ${v.table ? `<div class="shrink-0">${truthTableHtml(v)}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-add="AND" class="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-100 font-display font-black">+ И <span class="opacity-70">(&amp;)</span></button>
+          <button data-add="OR" class="px-4 py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/50 text-purple-100 font-display font-black">+ ИЛИ <span class="opacity-70">(1)</span></button>
+          <button data-add="NOT" class="px-4 py-2.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/50 text-pink-100 font-display font-black">+ НЕ <span class="opacity-70">(инверсия)</span></button>
+          <button id="clearBtn" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-300 font-semibold">🗑 Очистить</button>
+          <button id="checkBtn" class="ml-auto px-6 py-2.5 rounded-xl btn-glow-primary text-white font-display font-black text-lg">✓ Проверить схему</button>
+        </div>
+        <div id="checkResult"></div>
+        <div id="editorBox" class="rounded-2xl border border-white/15 overflow-hidden h-[58vh] min-h-[320px]"></div>
+      </div>`;
+    const draftKey = `draft_${myId}_${task.id}_${m.team}`;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(draftKey)); } catch (e) {}
+    if (!saved && subFor(task.id)?.circuit) saved = subFor(task.id).circuit;
+    editor = new CircuitEditor($('editorBox'), { inputs: v.inputs, circuit: saved, onChange: c => localStorage.setItem(draftKey, JSON.stringify(c)) });
+    lastCheck = null;
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { editor.addGate(b.dataset.add); sndTap(); });
+    $('clearBtn').onclick = () => { editor.clear(); lastCheck = null; renderCheckResult(); };
+    $('checkBtn').onclick = () => checkCircuit(task, v);
+  }
+  renderTaskTabs();
+  renderCheckResult();
+}
+function renderTaskTabs() {
+  const pp = practiceProgress(D());
+  const m = me();
+  const html = PRACTICE_TASKS.map((t, i) => {
+    const sub = subFor(t.id);
+    const icon = sub?.correct ? '✅' : sub ? `✕${sub.attempts}` : '⏳';
+    const tp = pp[m.team]?.[t.id];
+    return `<button data-task="${i}" class="px-4 py-2 rounded-xl border font-display font-bold text-sm transition-all ${i === practiceTaskIdx ? 'bg-white/15 border-white/50 text-white' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'}">
+      Задание ${t.id} <span class="ml-1">${icon}</span>
+      ${tp ? `<span class="ml-2 text-xs ${tp.earned ? 'text-emerald-300' : 'text-slate-400'}">команда ${tp.solved}/${tp.need}${tp.earned ? ' ✓' : ''}</span>` : ''}</button>`;
+  }).join('');
+  if ($('taskTabs') && $('taskTabs').innerHTML !== html) $('taskTabs').innerHTML = html;
+}
+function renderCheckResult() {
+  const box = $('checkResult'); if (!box) return;
+  const task = PRACTICE_TASKS[practiceTaskIdx];
+  const sub = subFor(task.id);
+  let html = '';
+  if (lastCheck && !lastCheck.ok) {
+    if (lastCheck.problem) html = `<div class="rounded-2xl p-4 border border-amber-400/50 bg-amber-950/30 text-amber-200 font-bold">⚠ ${escapeHtml(lastCheck.problem)}</div>`;
+    else {
+      const w = lastCheck.wrong.slice(0, 3).map(r => `<li>При ${Object.entries(r.vals).map(([k, x]) => `${k}=${x}`).join(', ')} должно быть F=${r.expected}, а у тебя F=${r.got === null ? '?' : r.got}</li>`).join('');
+      html = `<div class="rounded-2xl p-4 border border-rose-400/50 bg-rose-950/30"><p class="font-display font-black text-rose-300 text-lg">✕ Пока не совпадает с заданием (${lastCheck.wrong.length} из ${lastCheck.rows.length} строк таблицы)</p><ul class="text-rose-100 text-sm mt-1 list-disc ml-5">${w}</ul><p class="text-slate-300 text-sm mt-1">Исправь схему и проверь ещё раз.</p></div>`;
+    }
+  } else if (sub?.correct) {
+    const next = practiceTaskIdx < PRACTICE_TASKS.length - 1;
+    html = `<div class="rounded-2xl p-4 border border-emerald-400/60 bg-emerald-950/40 flex flex-wrap items-center justify-between gap-3">
+      <p class="font-display font-black text-emerald-300 text-xl">✅ Схема верная! Она работает при всех значениях входов.</p>
+      ${next ? `<button data-task="${practiceTaskIdx + 1}" class="px-5 py-2.5 rounded-xl btn-glow-primary text-white font-display font-black">Следующее задание →</button>` : `<span class="text-white font-bold">Все задания выполнены — помоги команде! 💪</span>`}</div>`;
+  }
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+async function checkCircuit(task, v) {
+  const res = editor.check(v.fn);
+  lastCheck = res;
+  if (res.problem) { sndBad(); renderCheckResult(); return; }
+  try {
+    await Store.submit(myId, task.id, res.ok, editor.serialize());
+  } catch (err) { toast(/closed/.test(err.message) ? 'Практика закрыта учителем' : 'Ошибка отправки: ' + err.message); }
+  if (res.ok) { sndGood(); launchConfetti(80); lastCheck = null; } else sndBad();
+  renderTaskTabs(); renderCheckResult();
+}
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('[data-task]');
+  if (!b || S().stage !== 3) return;
+  practiceTaskIdx = +b.dataset.task; editor = null; render();
+});
+
+/* ------------------------------ гонка ------------------------------ */
+function viewRace() {
+  const st = S();
+  const answered = D().race.filter(r => r.student_id === myId).sort((a, b) => a.q_idx - b.q_idx);
+  const score = answered.filter(r => r.correct).length;
+  const zone = raceZone(score);
+  const N = RACE_QUESTIONS.length;
+  const m = me();
+  const track = `<div class="relative h-20 rounded-2xl overflow-hidden border border-white/15 flex mb-4">
+      ${RACE_ZONES.map(z => `<div style="flex:${z.max - z.min + 1};background:${z.color}22;border-right:2px dashed ${z.color}66" class="flex items-end justify-center pb-1 text-[11px] font-bold" ><span style="color:${z.color}">${z.label}</span></div>`).join('')}
+      <div class="absolute top-1 race-runner text-5xl" style="left:calc(${(score / N) * 100}% - ${score / N * 56}px)">${m.emoji || '🙂'}</div>
+    </div>`;
+  if (raceFeedback) {
+    return `<div class="glass-panel rounded-3xl p-5 sm:p-8">${track}
+      <div class="text-center py-8 pop-in"><div class="text-8xl mb-3">${raceFeedback.ok ? '🚀' : '🧱'}</div>
+      <p class="font-display font-black text-4xl ${raceFeedback.ok ? 'text-emerald-300' : 'text-rose-300'}">${raceFeedback.ok ? 'Верно! +1 шаг вперёд' : 'Неверно — стоишь на месте'}</p></div></div>`;
+  }
+  if (answered.length >= N) {
+    return `<div class="glass-panel rounded-3xl p-5 sm:p-8">${track}
+      <div class="text-center py-6 pop-in"><div class="text-7xl mb-3">🏁</div>
+      <p class="font-display font-black text-4xl text-white">Финиш! Верных ответов: ${score} из ${N}</p>
+      <p class="font-display font-black text-3xl mt-3" style="color:${zone.color}">${zone.label}</p>
+      <p class="text-slate-300 text-lg mt-1">${zone.hint}</p>
+      <p class="text-slate-400 mt-4">Смотри на большой экран — там видно всю гонку!</p></div></div>`;
+  }
+  if (!st.race_open) {
+    return waitCard(m.emoji || '🏎️', answered.length ? 'Гонка остановлена' : 'Рефлексия-гонка', answered.length ? `Ты ответил(а) на ${answered.length} из ${N}, верных: ${score}.` : 'Твой стикер уже на старте! Отвечай на вопросы: верный ответ — шаг вперёд. Цель — добраться до зелёной зоны.');
+  }
+  const idx = answered.length;
+  const q = RACE_QUESTIONS[idx];
+  return `<div class="glass-panel rounded-3xl p-5 sm:p-8">${track}
+    <p class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">Вопрос ${idx + 1} из ${N}</p>
+    <h2 class="font-display font-black text-2xl sm:text-3xl text-white mb-5">${escapeHtml(q.q)}</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.options.map((o, i) => `<button data-race="${idx}:${i}" class="opt-btn opt-${i} rounded-2xl p-5 flex items-center gap-3 text-left text-white font-bold text-xl"><span class="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center shrink-0">${SHAPES[i]}</span>${escapeHtml(o)}</button>`).join('')}</div></div>`;
+}
+let raceBusy = false;
+$('view').addEventListener('click', async e => {
+  const b = e.target.closest('[data-race]');
+  if (!b || raceBusy || S().stage !== 5) return;
+  const [idx, opt] = b.dataset.race.split(':').map(Number);
+  const ok = RACE_QUESTIONS[idx].correct === opt;
+  raceBusy = true;
+  try {
+    await Store.raceAnswer(myId, idx, opt, ok);
+    raceFeedback = { ok };
+    ok ? sndGood() : sndBad();
+    render();
+    setTimeout(() => { raceFeedback = null; raceBusy = false; render(); }, 1300);
+  } catch (err) {
+    raceBusy = false;
+    toast(/closed/.test(err.message) ? 'Гонка остановлена учителем' : 'Ошибка: ' + err.message);
+  }
+});
+
+/* ------------------------------ итоги ------------------------------ */
+function viewResults() {
+  const st = S(), m = me();
+  if (!st.winner_revealed) return waitCard('🏆', 'Подводим итоги…', 'Смотри на большой экран: сейчас объявят команду-победителя!');
+  const sc = computeScores(D());
+  const win = sc[1].total === sc[2].total ? 0 : (sc[1].total > sc[2].total ? 1 : 2);
+  const score = raceScore(D(), myId), zone = raceZone(score);
+  const mine = m.team && win === m.team;
+  return `<div class="flex-1 flex flex-col items-center justify-center gap-5 text-center py-6">
+    <div class="text-8xl pop-in">${win === 0 ? '🤝' : mine ? '🏆' : '🌟'}</div>
+    <h2 class="font-display font-black text-4xl sm:text-6xl text-white">${win === 0 ? 'Ничья!' : `Победила команда<br><span class="${win === 1 ? 'text-cyan-300 glow-cyan-text' : 'text-purple-300 glow-purple-text'}">«${escapeHtml(teamName(st, win))}»</span>`}</h2>
+    <p class="text-2xl font-display font-black text-white">${escapeHtml(teamName(st, 1))} ${sc[1].total} : ${sc[2].total} ${escapeHtml(teamName(st, 2))}</p>
+    <div class="glass-panel rounded-2xl px-6 py-4"><p class="text-slate-300">Твой результат в гонке: <b class="text-white">${score} из ${RACE_QUESTIONS.length}</b></p>
+      <p class="font-display font-black text-2xl" style="color:${zone.color}">${zone.label}</p></div>
+    <p class="text-slate-300 text-lg">Спасибо за урок! ${mine ? 'Поздравляем с победой! 🎉' : 'Вы отлично сражались! 💪'}</p></div>`;
+}
+
+/* ------------------------------ главный рендер ------------------------------ */
+function render() {
+  $('loading').classList.add('hidden');
+  const m = me();
+  if (!myId || !m) {
+    if (myId && !m) { myId = null; myStore.removeItem(MY_KEY); }
+    renderPick(); return;
+  }
+  $('pickScreen').classList.add('hidden');
+  $('view').classList.remove('hidden');
+  renderTop();
+  if (m.team && lastTeam !== null && lastTeam !== m.team) { sndGood(); launchConfetti(120); }
+  lastTeam = m.team;
+
+  const stage = S().stage || 1;
+  if (stage === 3) { renderPractice(); return; }
+  editor = null;
+  let html = '';
+  if (stage === 1) html = viewTeams();
+  else if (stage === 2) html = viewQuiz();
+  else if (stage === 4) html = waitCard('🕺', 'Cyber Break!', 'Встаньте! Физминутка: повторяйте движения за тренером на большом экране.');
+  else if (stage === 5) html = viewRace();
+  else html = viewResults();
+  setView(html);
+  syncQuizTimer();
+}
+
+/* ------------------------------ фон и конфетти ------------------------------ */
+(function bg() {
+  const c = $('bgCanvas'), ctx = c.getContext('2d');
+  let pts = [];
+  function rs() { c.width = innerWidth; c.height = innerHeight; pts = Array.from({ length: Math.min(70, Math.floor(innerWidth / 22)) }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35 })); }
+  rs(); addEventListener('resize', rs);
+  (function loop() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    pts.forEach(p => { p.x += p.vx; p.y += p.vy; if (p.x < 0 || p.x > c.width) p.vx *= -1; if (p.y < 0 || p.y > c.height) p.vy *= -1; });
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+      if (d < 130) { ctx.strokeStyle = `rgba(0,240,255,${0.12 * (1 - d / 130)})`; ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke(); }
+    }
+    pts.forEach(p => { ctx.fillStyle = 'rgba(0,240,255,.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.6, 0, 7); ctx.fill(); });
+    requestAnimationFrame(loop);
+  })();
+})();
+let confetti = [], confettiOn = false;
+function launchConfetti(n = 120) {
+  const c = $('confettiCanvas'); c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#00f0ff', '#b537f2', '#38bdf8', '#e879f9', '#ffffff', '#4ade80', '#facc15'];
+  for (let i = 0; i < n; i++) confetti.push({ x: c.width / 2 + (Math.random() - .5) * 200, y: c.height * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 3, s: 5 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % cols.length], life: 160 });
+  if (!confettiOn) { confettiOn = true; requestAnimationFrame(confettiLoop); }
+}
+function confettiLoop() {
+  const c = $('confettiCanvas'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  confetti = confetti.filter(p => p.life-- > 0 && p.y < c.height + 20);
+  confetti.forEach(p => { p.vy += .32; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); ctx.restore(); });
+  if (confetti.length) requestAnimationFrame(confettiLoop); else { confettiOn = false; ctx.clearRect(0, 0, c.width, c.height); }
+}
+
+/* ------------------------------ старт ------------------------------ */
+Store.on(() => render());
+Store.init().then(render).catch(err => {
+  $('loadError').textContent = 'Не удалось подключиться: ' + (err.message || err) + '. Обнови страницу.';
+  $('loadError').classList.remove('hidden');
+});
+</script>
+</body>
+</html>

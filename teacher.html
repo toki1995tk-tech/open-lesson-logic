@@ -1,0 +1,2251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пульт учителя • Открытый урок • 9 класс</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%9B%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/tailwind.css">
+    
+    <!-- Подключение шрифтов Google Fonts (Inter и Montserrat для четкой кириллицы) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/theme.css">
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/circuit.js"></script>
+
+    <style>
+        /* Базовые стили и темная футуристичная тема */
+        body {
+            background-color: #040712;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Эффект стекла (Glassmorphism) */
+        .glass-panel {
+            background: rgba(13, 21, 44, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-cyan {
+            background: linear-gradient(180deg, rgba(6, 182, 212, 0.12) 0%, rgba(13, 21, 44, 0.75) 100%);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.08), inset 0 1px 0 rgba(0, 240, 255, 0.2);
+        }
+
+        .glass-purple {
+            background: linear-gradient(180deg, rgba(168, 85, 247, 0.12) 0%, rgba(13, 21, 44, 0.75) 100%);
+            border: 1px solid rgba(181, 55, 242, 0.25);
+            box-shadow: 0 0 30px rgba(181, 55, 242, 0.08), inset 0 1px 0 rgba(181, 55, 242, 0.2);
+        }
+
+        /* Неоновое свечение */
+        .glow-cyan-text {
+            text-shadow: 0 0 14px rgba(0, 240, 255, 0.6);
+        }
+        .glow-purple-text {
+            text-shadow: 0 0 14px rgba(181, 55, 242, 0.6);
+        }
+        .btn-glow-primary {
+            background: linear-gradient(135deg, #00d2ff 0%, #7b2cbf 100%);
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.35), 0 0 20px rgba(123, 44, 191, 0.35);
+            transition: all 0.25s ease;
+        }
+        .btn-glow-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(0, 210, 255, 0.6), 0 0 28px rgba(181, 55, 242, 0.6);
+        }
+        .btn-glow-primary:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        /* Состояния сканера ИИ на карточке ученика */
+        .student-card {
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .student-card.scanning {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.8);
+            transform: scale(1.03);
+            box-shadow: 0 0 18px rgba(255, 255, 255, 0.35);
+            z-index: 10;
+        }
+        .student-card.locked-cyan {
+            background: rgba(0, 240, 255, 0.28) !important;
+            border-color: #00f0ff !important;
+            color: #ffffff !important;
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.75);
+            z-index: 20;
+        }
+        .student-card.locked-purple {
+            background: rgba(181, 55, 242, 0.28) !important;
+            border-color: #b537f2 !important;
+            color: #ffffff !important;
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(181, 55, 242, 0.75);
+            z-index: 20;
+        }
+        .student-card.assigned {
+            opacity: 0.22;
+            transform: scale(0.96);
+            filter: grayscale(0.7);
+            pointer-events: none;
+        }
+
+        /* Анимация появления участника в слоте команды */
+        @keyframes slotPopIn {
+            0% {
+                opacity: 0;
+                transform: translateY(12px) scale(0.92);
+            }
+            70% {
+                transform: translateY(-2px) scale(1.02);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .slot-filled-anim {
+            animation: slotPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Свечение половины команды при поднятой руке (Этап 3: Практика) */
+        .team-answering-glow {
+            border-color: #22c55e !important;
+            box-shadow: 0 0 35px rgba(34, 197, 94, 0.45), inset 0 0 25px rgba(34, 197, 94, 0.18) !important;
+            background: linear-gradient(180deg, rgba(34, 197, 94, 0.18) 0%, rgba(13, 21, 44, 0.85) 100%) !important;
+        }
+
+        /* Стили бумажных карточек (сохраняем оригинальный печатный вид) */
+        .paper-card {
+            background-color: #FBF7E9;
+            color: #14213D;
+            border: 2px solid #14213D;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+        }
+        .paper-grid-bg {
+            background-color: #FBF7E9;
+            background-image:
+                linear-gradient(to right, rgba(20, 33, 61, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(20, 33, 61, 0.08) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .paper-dots-bg {
+            background-color: #FBF7E9;
+            background-image: radial-gradient(rgba(20, 33, 61, 0.16) 1.2px, transparent 1.2px);
+            background-size: 14px 14px;
+        }
+        .hazard-stripe {
+            background: repeating-linear-gradient(
+                -45deg,
+                #F59E0B,
+                #F59E0B 8px,
+                #14213D 8px,
+                #14213D 16px
+            );
+        }
+        .marker-green {
+            background: linear-gradient(104deg, rgba(74, 222, 128, 0.25) 0%, rgba(74, 222, 128, 0.72) 12%, rgba(74, 222, 128, 0.65) 88%, rgba(74, 222, 128, 0.2) 100%);
+        }
+
+        /* Стили для печати карточек (кнопка "Печать карточек") */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #printCardsContainer, #printCardsContainer * {
+                visibility: visible !important;
+            }
+            #printCardsContainer {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                color: #14213D !important;
+            }
+            .print-page-break {
+                page-break-after: always;
+                break-after: page;
+            }
+        }
+
+        /* Кастомный скроллбар на случай маленьких экранов */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.6);
+        }
+        .student-card.assigned { opacity: 0.22; }
+    </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col relative selection:bg-cyan-500/30">
+
+    <!-- Фоновый Canvas: Анимированная нейронная сеть -->
+    <canvas id="neuralBgCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+    
+    <!-- Canvas для праздничного конфетти -->
+    <canvas id="confettiCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+
+    <!-- ВЕРХНЯЯ ШАПКА ПРИЛОЖЕНИЯ -->
+    <header class="relative z-20 w-full max-w-[1680px] mx-auto px-3 sm:px-5 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 to-purple-500/25 border border-cyan-400/50 flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.25)] shrink-0">
+                <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+            </div>
+            <div>
+                <h1 class="font-display font-black text-sm sm:text-base lg:text-lg tracking-wider text-white leading-tight">ОТКРЫТЫЙ УРОК: <span class="text-cyan-300">ИНФОРМАТИКА И ИИ</span></h1>
+                <p class="text-[11px] sm:text-xs text-slate-400 font-medium flex items-center gap-1.5">9 класс • Построение логических схем
+                    <span id="connBadge" class="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">подключение…</span></p>
+            </div>
+        </div>
+
+        <!-- Этапы урока -->
+        <nav id="stageNav" class="flex items-center flex-wrap gap-1 bg-space-950/70 p-1 rounded-xl border border-white/10"></nav>
+
+        <div class="flex items-center flex-wrap gap-2">
+            <div id="scoreBoard" class="flex items-center gap-1.5 bg-space-950/75 px-2 py-1 rounded-xl border border-white/10"></div>
+            <button id="soundToggleBtn" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-cyan-300 transition-all flex items-center gap-2 text-xs font-medium cursor-pointer" title="Звук">
+                <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                <svg id="soundOffIcon" class="w-4 h-4 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+            </button>
+            <button id="editListBtn" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition-all text-xs font-medium cursor-pointer" title="Список учеников">👥</button>
+            <button id="settingsBtn" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition-all text-xs font-medium cursor-pointer" title="Настройки урока">⚙️</button>
+            <button id="fullscreenBtn" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition-all cursor-pointer" title="Полный экран">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ЭТАП 1: ОСНОВНАЯ 3-КОЛОНОЧНАЯ РАБОЧАЯ ОБЛАСТЬ (ДЕЛЕНИЕ НА КОМАНДЫ) -->
+    <main id="stage1View" class="relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 min-h-0">
+
+        <!-- ЛЕВАЯ ПАНЕЛЬ — КОМАНДА 1: АРХИТЕКТОРЫ -->
+        <section class="lg:col-span-4 glass-cyan rounded-2xl p-4 lg:p-5 flex flex-col min-h-0 order-2 lg:order-1">
+            <!-- Шапка команды 1 -->
+            <div class="flex items-center justify-between pb-3.5 mb-3.5 border-b border-cyan-400/20 shrink-0">
+                <div class="flex items-center gap-3.5">
+                    <!-- Эмблема АРХИТЕКТОРЫ (микросхема/архитектура) -->
+                    <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center shadow-[0_0_20px_rgba(0,240,255,0.25)] shrink-0">
+                        <svg class="w-7 h-7 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            <rect x="9" y="9" width="6" height="6"></rect>
+                            <line x1="9" y1="1" x2="9" y2="4"></line>
+                            <line x1="15" y1="1" x2="15" y2="4"></line>
+                            <line x1="9" y1="20" x2="9" y2="23"></line>
+                            <line x1="15" y1="20" x2="15" y2="23"></line>
+                            <line x1="20" y1="9" x2="23" y2="9"></line>
+                            <line x1="20" y1="14" x2="23" y2="14"></line>
+                            <line x1="1" y1="9" x2="4" y2="9"></line>
+                            <line x1="1" y1="14" x2="4" y2="14"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 id="team1Title" class="font-display font-black text-xl lg:text-2xl tracking-wider text-cyan-300 glow-cyan-text leading-none">НУЛИ</h2>
+                        <p class="text-xs lg:text-sm text-cyan-100/70 font-medium mt-1">
+                            Бирюзовая команда
+                        </p>
+                    </div>
+                </div>
+                <!-- Счетчик участников -->
+                <div class="px-3 py-1.5 rounded-xl bg-cyan-950/80 border border-cyan-400/40 text-cyan-300 font-display font-bold text-sm lg:text-base shadow-inner">
+                    <span id="team1Count">0</span> / <span id="team1Max">6</span>
+                </div>
+            </div>
+
+            <!-- Слоты участников Команды 1 -->
+            <div id="team1Slots" class="flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+                <!-- Генерируется через JS -->
+            </div>
+        </section>
+
+        <!-- ЦЕНТРАЛЬНАЯ ПАНЕЛЬ — СПИСОК УЧЕНИКОВ И УПРАВЛЕНИЕ -->
+        <section class="lg:col-span-4 glass-panel rounded-2xl p-4 lg:p-5 flex flex-col min-h-0 order-1 lg:order-2 border border-white/15">
+            <!-- Заголовок и статус ИИ-сканера -->
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <div>
+                    <h2 class="font-display font-bold text-lg lg:text-xl text-white flex items-center gap-2">
+                        Участники урока
+                        <span id="remainingBadge" class="px-2 py-0.5 text-xs rounded-full bg-white/10 text-slate-300 font-sans font-semibold">12</span>
+                    </h2>
+                </div>
+                <!-- Динамический статус-бейдж анализа -->
+                <div id="aiStatusBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800/80 border border-slate-600/50 text-slate-300 transition-all duration-300">
+                    Готов к запуску
+                </div>
+            </div>
+
+            <!-- Контейнер списка учеников ИЛИ финального баннера -->
+            <div class="flex-1 relative flex flex-col min-h-0">
+                <!-- Сетка из 12 учеников (2 колонки, чтобы все 12 помещались без прокрутки) -->
+                <div id="studentPoolGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 content-start overflow-y-auto pr-0.5">
+                    <!-- Генерируется через JS -->
+                </div>
+
+                <!-- Баннер завершения распределения (скрыт по умолчанию) -->
+                <div id="completionBanner" class="hidden absolute inset-0 rounded-xl bg-gradient-to-b from-space-900/95 to-space-950/95 border border-cyan-400/40 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-30 shadow-[0_0_40px_rgba(0,240,255,0.15)]">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400/20 to-purple-500/20 border border-cyan-300/50 flex items-center justify-center mb-4 shadow-[0_0_25px_rgba(0,240,255,0.3)]">
+                        <svg class="w-9 h-9 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
+                    <h3 class="font-display font-extrabold text-xl lg:text-2xl text-white mb-2">
+                        Команды сформированы!
+                    </h3>
+                    <p class="text-sm lg:text-base text-slate-300 mb-6">
+                        Все участники распределены. Готовы к открытому уроку!
+                    </p>
+                    <button id="reshuffleBtn" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-all flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        Перераспределить заново
+                    </button>
+                </div>
+            </div>
+
+            <div id="joinInfo" class="mt-3 rounded-xl bg-space-950/70 border border-cyan-400/25 px-3 py-2 text-xs sm:text-sm shrink-0"></div>
+            <!-- Панель управления распределением -->
+            <div class="pt-3.5 mt-3 border-t border-white/10 flex flex-col gap-2.5 shrink-0">
+                <!-- Главная кнопка авто-распределения -->
+                <button id="autoDistributeBtn" class="w-full py-3.5 px-4 rounded-xl btn-glow-primary text-white font-display font-bold text-sm lg:text-base tracking-wide flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span>Авто-распределение ИИ</span>
+                </button>
+
+                <!-- Второстепенные кнопки: Пошагово и Сброс -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="stepDistributeBtn" class="py-2.5 px-3 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-slate-100 font-semibold text-xs lg:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                            <line x1="19" y1="5" x2="19" y2="19"></line>
+                        </svg>
+                        <span>По одному</span>
+                    </button>
+
+                    <button id="resetBtn" class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-200 font-semibold text-xs lg:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                        <span>Сбросить</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ПРАВАЯ ПАНЕЛЬ — КОМАНДА 2: АНАЛИТИКИ -->
+        <section class="lg:col-span-4 glass-purple rounded-2xl p-4 lg:p-5 flex flex-col min-h-0 order-3">
+            <!-- Шапка команды 2 -->
+            <div class="flex items-center justify-between pb-3.5 mb-3.5 border-b border-purple-400/20 shrink-0">
+                <div class="flex items-center gap-3.5">
+                    <!-- Эмблема АНАЛИТИКИ (аналитика/нейросеть) -->
+                    <div class="w-12 h-12 rounded-xl bg-purple-500/15 border border-purple-400/50 flex items-center justify-center shadow-[0_0_20px_rgba(181,55,242,0.25)] shrink-0">
+                        <svg class="w-7 h-7 text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="5" cy="6" r="2.5"></circle>
+                            <circle cx="5" cy="18" r="2.5"></circle>
+                            <circle cx="19" cy="12" r="2.5"></circle>
+                            <circle cx="12" cy="12" r="2.5"></circle>
+                            <line x1="7.2" y1="7.2" x2="10" y2="10.2"></line>
+                            <line x1="7.2" y1="16.8" x2="10" y2="13.8"></line>
+                            <line x1="14.5" y1="12" x2="16.5" y2="12"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 id="team2Title" class="font-display font-black text-xl lg:text-2xl tracking-wider text-purple-300 glow-purple-text leading-none">ЕДИНИЦЫ</h2>
+                        <p class="text-xs lg:text-sm text-purple-100/70 font-medium mt-1">
+                            Фиолетовая команда
+                        </p>
+                    </div>
+                </div>
+                <!-- Счетчик участников -->
+                <div class="px-3 py-1.5 rounded-xl bg-purple-950/80 border border-purple-400/40 text-purple-300 font-display font-bold text-sm lg:text-base shadow-inner">
+                    <span id="team2Count">0</span> / <span id="team2Max">6</span>
+                </div>
+            </div>
+
+            <!-- Слоты участников Команды 2 -->
+            <div id="team2Slots" class="flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+                <!-- Генерируется через JS -->
+            </div>
+        </section>
+
+    </main>
+    <!-- ЭТАП 2: ЛОГИЧЕСКИЙ БЛИЦ С ГОЛОСОВАНИЕМ -->
+    <section id="stage2View" class="hidden relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-5 flex-col gap-4 min-h-0 overflow-y-auto">
+        <div class="glass-panel rounded-2xl p-4 border border-white/15 flex flex-wrap items-center justify-between gap-4 shrink-0">
+            <div>
+                <h2 class="font-display font-extrabold text-lg lg:text-2xl text-white tracking-wide flex items-center gap-2.5">
+                    <span class="w-2.5 h-7 rounded-full bg-gradient-to-b from-cyan-400 to-purple-500"></span>
+                    Логический блиц: голосуют все!
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5 ml-5">Каждый ученик голосует на своём компьютере. Ответ команды — вариант большинства. Верно → +1 балл команде.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200">Пройдено: <span id="quizProgressText" class="text-cyan-300 font-display font-bold">0 / 8</span></div>
+                <button id="resetQuizBtn" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-200 text-xs sm:text-sm font-semibold transition-all cursor-pointer">Сбросить раунд</button>
+            </div>
+        </div>
+        <div id="quizCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 flex-1 content-start"></div>
+    </section>
+
+    <!-- ЭКРАН ЖИВОГО ВОПРОСА -->
+    <div id="liveQ" class="fixed inset-0 z-40 hidden items-stretch justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel rounded-3xl w-full max-w-[1500px] border border-white/20 overflow-hidden flex flex-col">
+            <div class="px-5 py-3 border-b border-white/10 bg-space-950/60 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3">
+                    <span id="lqNum" class="px-3 py-1 rounded-lg bg-white/10 font-display font-black text-base text-white">01</span>
+                    <span id="lqCat" class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-xs font-bold text-cyan-200 uppercase tracking-wider">—</span>
+                    <span id="lqPhase" class="px-3 py-1 rounded-full text-xs font-bold border">—</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div id="lqTimerBox" class="relative w-14 h-14 flex items-center justify-center">
+                        <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6"/><circle id="lqRing" cx="32" cy="32" r="27" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="0"/></svg>
+                        <span id="lqTimer" class="absolute font-display font-black text-xl text-white">20</span>
+                    </div>
+                    <div id="lqControls" class="flex items-center gap-2"></div>
+                    <button id="lqClose" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" title="К списку вопросов">✕</button>
+                </div>
+            </div>
+            <div class="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-4 p-4 overflow-y-auto">
+                <div class="xl:col-span-7 flex flex-col gap-4">
+                    <h3 id="lqText" class="font-display font-bold text-2xl lg:text-3xl text-white leading-snug text-center">—</h3>
+                    <div id="lqVisual" class="w-full flex items-center justify-center bg-space-950/70 rounded-2xl border border-white/10 p-4 min-h-[150px]"></div>
+                    <div id="lqOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    <div id="lqExplain" class="hidden rounded-2xl p-4 border border-cyan-400/30 bg-space-900/90 text-slate-200"></div>
+                </div>
+                <div class="xl:col-span-5 flex flex-col gap-3">
+                    <div id="lqTeam1" class="glass-cyan rounded-2xl p-3.5"></div>
+                    <div id="lqTeam2" class="glass-purple rounded-2xl p-3.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭТАП 3: ПРАКТИКА В КОНСТРУКТОРЕ -->
+    <section id="stage3View" class="hidden relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-4 flex-col gap-3 min-h-0 overflow-y-auto">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 border border-white/15 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-6 rounded-full bg-gradient-to-b from-emerald-400 to-cyan-500"></span>
+                <div>
+                    <h2 class="font-display font-extrabold text-base lg:text-lg text-white tracking-wide leading-tight">Этап 3. Практика: собери схему в конструкторе</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-400">Сайт сам проверяет схему по таблице истинности • Задание засчитывается команде, когда его верно собрала половина команды</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="practiceToggleBtn" class="px-4 py-2 rounded-xl btn-glow-primary text-white font-display font-bold text-sm cursor-pointer">▶ Открыть практику</button>
+                <button id="printCardsBtn" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-semibold transition-all cursor-pointer" title="Запасной план без интернета">🖨 Бумажные карточки</button>
+                <button id="resetPracticeBtn" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-200 text-xs font-semibold transition-all cursor-pointer">Сбросить</button>
+            </div>
+        </div>
+        <div id="practiceBanner"></div>
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0">
+            <div id="practicePanel1" class="glass-cyan rounded-2xl p-3.5 flex flex-col gap-2.5 min-h-0"></div>
+            <div id="practicePanel2" class="glass-purple rounded-2xl p-3.5 flex flex-col gap-2.5 min-h-0"></div>
+        </div>
+    </section>
+
+    <!-- ЭТАП 4: РАЗМИНКА (ИНТЕРАКТИВНАЯ ФИЗМИНУТКА В СТИЛЕ JUST DANCE / CYBER BREAK) -->
+    <section id="stage4View" class="hidden relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-4 flex-col gap-3 min-h-0 overflow-y-auto lg:overflow-hidden">
+        <!-- Верхняя панель выбора тренера, трека и звука -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 border border-white/15 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-6 rounded-full bg-gradient-to-b from-pink-500 via-purple-500 to-cyan-400"></span>
+                <div>
+                    <h2 class="font-display font-extrabold text-base lg:text-lg text-white tracking-wide leading-tight">
+                        Этап 4. Cyber Break • Физминутка
+                    </h2>
+                    <p class="text-[11px] sm:text-xs text-slate-400">
+                        5 стильных движений по 15 сек • Повторяй за тренером в такт биту!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Переключатель 3 тренеров -->
+            <div class="flex items-center gap-1.5 bg-space-950/80 p-1 rounded-xl border border-white/10">
+                <button id="trainerBtn-cat" onclick="selectWarmupTrainer('cat')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-cyan-500/25 border border-cyan-400 text-cyan-100">
+                    🐱 Кибер-Кот DJ
+                </button>
+                <button id="trainerBtn-dancer" onclick="selectWarmupTrainer('dancer')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-transparent border border-transparent text-slate-400 hover:text-white">
+                    ⚡ Неон-Дэнсер
+                </button>
+                <button id="trainerBtn-robot" onclick="selectWarmupTrainer('robot')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-transparent border border-transparent text-slate-400 hover:text-white">
+                    🤖 Робот-Ассистент
+                </button>
+            </div>
+
+            <!-- Выбор трека, загрузка MP3 и громкость -->
+            <div class="flex items-center flex-wrap gap-2">
+                <select id="warmupTrackSelect" class="bg-space-950/90 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-semibold text-cyan-200 outline-none focus:border-cyan-400 cursor-pointer">
+                    <option value="cyberpop">🎵 Cyber Pop (116 BPM)</option>
+                    <option value="synthwave">🌆 Synthwave Groove (110 BPM)</option>
+                    <option value="lofi">🎧 Lo-Fi Energy (105 BPM)</option>
+                </select>
+
+                <label class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/40 text-purple-200 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5" title="Загрузить свою песню с компьютера">
+                    <span>📂 Свой MP3</span>
+                    <input type="file" id="warmupMp3Input" accept="audio/*" class="hidden">
+                </label>
+
+                <div class="flex items-center gap-1.5 bg-space-950/75 px-2.5 py-1.5 rounded-xl border border-white/10">
+                    <span class="text-xs">🔊</span>
+                    <input type="range" id="warmupVolumeSlider" min="0" max="1" step="0.05" value="0.65" class="w-16 sm:w-20 accent-cyan-400 cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- Основная рабочая область: Сцена слева + Панель Just Dance справа -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
+            <!-- ЦЕНТРАЛЬНАЯ НЕОНОВАЯ СЦЕНА С ПЕРСОНАЖЕМ -->
+            <div class="lg:col-span-8 glass-panel rounded-2xl border border-cyan-400/25 relative overflow-hidden flex flex-col min-h-[340px]">
+                <canvas id="warmupStageCanvas" class="w-full h-full block flex-1"></canvas>
+
+                <!-- Индикатор ритма (1 - 2 - 3 - 4) сверху сцены -->
+                <div class="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2.5 bg-space-950/75 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/15 pointer-events-none">
+                    <span class="text-[11px] font-display font-bold text-slate-400 uppercase tracking-wider mr-1">БИТ</span>
+                    <span id="beatDot0" class="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-xs font-display font-black text-slate-400 flex items-center justify-center transition-all duration-100">1</span>
+                    <span id="beatDot1" class="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-xs font-display font-black text-slate-400 flex items-center justify-center transition-all duration-100">2</span>
+                    <span id="beatDot2" class="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-xs font-display font-black text-slate-400 flex items-center justify-center transition-all duration-100">3</span>
+                    <span id="beatDot3" class="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-xs font-display font-black text-slate-400 flex items-center justify-center transition-all duration-100">4</span>
+                </div>
+
+                <!-- Плашка загруженного MP3 (если выбран) -->
+                <div id="customMp3Badge" class="hidden absolute top-3 right-3 px-3 py-1 rounded-full bg-purple-500/25 border border-purple-400/60 text-purple-200 text-xs font-bold backdrop-blur-md flex items-center gap-2">
+                    <span id="customMp3Name" class="max-w-[160px] truncate">Трек.mp3</span>
+                    <button id="clearMp3Btn" class="hover:text-white cursor-pointer" title="Вернуть встроенный бит">✕</button>
+                </div>
+
+                <!-- Оверлей обратного отсчёта 3-2-1-GO! -->
+                <div id="warmupCountdownOverlay" class="hidden absolute inset-0 bg-space-950/75 backdrop-blur-sm flex items-center justify-center z-20 pointer-events-none">
+                    <div id="warmupCountdownText" class="font-display font-black text-7xl sm:text-9xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-purple-400 drop-shadow-[0_0_35px_rgba(0,240,255,0.8)] animate-pulse">
+                        3
+                    </div>
+                </div>
+
+                <!-- Финальный экран завершения разминки -->
+                <div id="warmupCompleteOverlay" class="hidden absolute inset-0 bg-space-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-30">
+                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-400/25 to-cyan-500/25 border border-emerald-400/60 flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(16,185,129,0.4)] text-4xl">
+                        ⚡
+                    </div>
+                    <h3 class="font-display font-black text-2xl sm:text-3xl text-white mb-2 glow-cyan-text">
+                        Система перезагружена!
+                    </h3>
+                    <p class="text-sm sm:text-base text-slate-300 mb-6 max-w-md">
+                        Отличная разминка! Мозг и тело готовы к финалу открытого урока!
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button id="warmupReplayBtn" class="px-5 py-2.5 rounded-xl btn-glow-primary text-white font-display font-bold text-sm cursor-pointer">
+                            🔄 Повторить разминку
+                        </button>
+                        <button onclick="switchStage(5)" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer">
+                            → К рефлексии
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ПРАВАЯ ПАНЕЛЬ JUST DANCE: ТЕКУЩЕЕ ДВИЖЕНИЕ, ТАЙМЕР, ДАЛЕЕ, УПРАВЛЕНИЕ -->
+            <div class="lg:col-span-4 flex flex-col gap-3 min-h-0">
+                <!-- Карточка текущего движения + круговой таймер -->
+                <div class="glass-cyan rounded-2xl p-4 flex flex-col gap-3 flex-1 justify-between">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <span id="warmupMoveBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-[11px] font-display font-bold text-cyan-200 uppercase tracking-wider mb-1.5">
+                                Движение 1 из 5
+                            </span>
+                            <h3 id="warmupMoveTitle" class="font-display font-black text-xl lg:text-2xl text-white leading-tight">
+                                Сброс системы
+                            </h3>
+                            <p id="warmupMoveSubtitle" class="text-xs font-bold text-cyan-300 mt-0.5">
+                                Шея и плечи
+                            </p>
+                        </div>
+
+                        <!-- Круговой SVG-таймер -->
+                        <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+                            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                                <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="5"/>
+                                <circle id="warmupTimerRing" cx="32" cy="32" r="27" fill="none" stroke="#00f0ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="0" class="transition-all duration-100"/>
+                            </svg>
+                            <span id="warmupMoveTimerText" class="absolute font-display font-black text-lg text-white">15</span>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-space-950/65 border border-white/10 p-3">
+                        <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1">Повторяй за тренером!</div>
+                        <p id="warmupMoveDesc" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            Плавные ритмичные наклоны головы и подъёмы плеч в такт биту.
+                        </p>
+                    </div>
+
+                    <!-- Превью следующего движения (как в Just Dance) -->
+                    <div class="rounded-xl bg-purple-500/15 border border-purple-400/35 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-display font-bold text-purple-300 uppercase tracking-wider">Далее:</div>
+                            <div id="warmupNextMoveText" class="text-sm font-display font-bold text-white truncate">
+                                Волна сигнала (Руки и грув)
+                            </div>
+                        </div>
+                        <span id="warmupNextMoveIcon" class="text-2xl shrink-0">🌊</span>
+                    </div>
+                </div>
+
+                <!-- Кликабельный прогресс-бар из 5 сегментов -->
+                <div class="glass-panel rounded-2xl p-3.5 border border-white/15 shrink-0">
+                    <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400 mb-2">
+                        <span>Прогресс разминки</span>
+                        <span id="warmupTotalTimeText" class="text-cyan-300 font-display font-bold">00:00 / 01:15</span>
+                    </div>
+                    <div id="warmupSegmentsBar" class="grid grid-cols-5 gap-1.5">
+                        <!-- 5 сегментов генерируются через JS -->
+                    </div>
+                </div>
+
+                <!-- Кнопки управления разминкой -->
+                <div class="glass-panel rounded-2xl p-3.5 border border-white/15 flex flex-col gap-2 shrink-0">
+                    <button id="warmupStartPauseBtn" class="w-full py-3 px-4 rounded-xl btn-glow-primary text-white font-display font-extrabold text-sm lg:text-base tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+                        <span>▶ Старт разминки</span>
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="warmupRestartBtn" class="py-2 px-3 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-bold transition-all cursor-pointer">
+                            ⏮ Сначала
+                        </button>
+                        <button id="warmupSkipBtn" class="py-2 px-3 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-bold transition-all cursor-pointer">
+                            ⏭ Пропустить
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- ЭТАП 5: РЕФЛЕКСИЯ-ГОНКА -->
+    <section id="stage5View" class="hidden relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-4 flex-col gap-3 min-h-0 overflow-y-auto">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 border border-white/15 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-6 rounded-full bg-gradient-to-b from-rose-500 via-amber-400 to-emerald-400"></span>
+                <div>
+                    <h2 class="font-display font-extrabold text-base lg:text-lg text-white tracking-wide leading-tight">Этап 5. Рефлексия-гонка</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-400">10 вопросов • верный ответ — шаг вперёд, неверный — стоим на месте</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="raceStat" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-200"></span>
+                <button id="raceToggleBtn" class="px-4 py-2 rounded-xl btn-glow-primary text-white font-display font-bold text-sm cursor-pointer">▶ Старт гонки</button>
+                <button id="resetRaceBtn" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-200 text-xs font-semibold transition-all cursor-pointer">Сбросить</button>
+            </div>
+        </div>
+        <div id="raceTrack" class="glass-panel rounded-2xl border border-white/15 p-3 flex-1 min-h-[420px] relative overflow-hidden"></div>
+        <div id="raceSummary" class="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0"></div>
+    </section>
+
+    <!-- ЭТАП 6: ИТОГИ -->
+    <section id="stage6View" class="hidden relative z-10 flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-5 flex-col gap-4 min-h-0 overflow-y-auto">
+        <div id="resultsBox" class="flex-1 flex flex-col items-center justify-center gap-6"></div>
+    </section>
+
+    <!-- СКРЫТЫЙ КОНТЕЙНЕР ДЛЯ ПЕЧАТИ КАРТОЧЕК ГРУППЫ 2 -->
+    <div id="printCardsContainer" class="hidden p-6 space-y-6"></div>
+    <!-- ПРОСМОТР СХЕМЫ УЧЕНИКА -->
+    <div id="circuitModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="glass-panel rounded-2xl w-full max-w-5xl border border-white/20 overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-3 border-b border-white/10 flex items-center justify-between gap-3">
+                <h3 id="cmTitle" class="font-display font-bold text-lg text-white">Схема ученика</h3>
+                <div class="flex items-center gap-2"><div id="cmTabs" class="flex gap-1.5"></div>
+                <button id="cmClose" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer">✕</button></div>
+            </div>
+            <div id="cmInfo" class="px-5 py-2 text-sm text-slate-300"></div>
+            <div id="cmEditor" class="h-[480px] max-h-[70vh] border-t border-white/10"></div>
+        </div>
+    </div>
+
+    <!-- НАСТРОЙКИ УРОКА -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="glass-panel rounded-2xl w-full max-w-lg border border-white/15 overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-white">Настройки урока</h3>
+                <button data-close="settingsModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="text-xs font-bold text-cyan-300">Команда 1 (бирюзовая)<input id="setTeam1" class="mt-1 w-full bg-space-950/80 border border-cyan-400/40 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-cyan-300"></label>
+                    <label class="text-xs font-bold text-purple-300">Команда 2 (фиолетовая)<input id="setTeam2" class="mt-1 w-full bg-space-950/80 border border-purple-400/40 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-purple-300"></label>
+                </div>
+                <p class="text-xs text-slate-400">Идеи: «Нули» и «Единицы», «Конъюнкция» и «Дизъюнкция», «Логики» и «Хакеры».</p>
+                <div class="rounded-xl bg-white/5 border border-white/10 p-3 text-sm text-slate-300">
+                    <div>Ссылка для учеников: <b id="setStudentUrl" class="text-cyan-300 break-all"></b></div>
+                    <div class="mt-1">Режим: <b id="setMode" class="text-white"></b></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button id="resetAllBtn" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold cursor-pointer">⟲ Начать урок заново (стереть ответы)</button>
+                    <button id="saveSettingsBtn" class="px-5 py-2 rounded-xl btn-glow-primary text-white text-sm font-bold cursor-pointer">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ПОДТВЕРЖДЕНИЕ -->
+    <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="glass-panel rounded-2xl w-full max-w-md border border-white/15 p-5 space-y-4">
+            <p id="confirmText" class="text-white font-semibold"></p>
+            <div class="flex justify-end gap-2">
+                <button id="confirmNo" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm cursor-pointer">Отмена</button>
+                <button id="confirmYes" class="px-5 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer">Да</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВХОД УЧИТЕЛЯ (PIN) -->
+    <div id="pinModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-space-950/95 backdrop-blur-md">
+        <div class="glass-panel rounded-3xl w-full max-w-sm border border-cyan-400/30 p-6 text-center space-y-4">
+            <div class="text-5xl">🔐</div>
+            <h3 class="font-display font-black text-xl text-white">Пульт учителя</h3>
+            <p class="text-sm text-slate-400">Введите PIN-код учителя</p>
+            <input id="pinInput" type="password" inputmode="numeric" class="w-full text-center tracking-[0.5em] font-display font-black text-2xl bg-space-950/80 border border-white/20 focus:border-cyan-400 rounded-xl px-3 py-3 text-white outline-none">
+            <p id="pinError" class="text-rose-300 text-sm hidden">Неверный PIN</p>
+            <button id="pinBtn" class="w-full py-3 rounded-xl btn-glow-primary text-white font-display font-bold cursor-pointer">Войти</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: РЕДАКТИРОВАНИЕ СПИСКА УЧЕНИКОВ -->
+    <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="glass-panel rounded-2xl w-full max-w-lg border border-white/15 overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-white">Список учеников</h3>
+                <button id="closeModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto flex-1 space-y-2" id="modalStudentList">
+                <!-- Список чекбоксов и полей имен генерируется через JS -->
+            </div>
+
+            <!-- Добавление нового ученика -->
+            <div class="px-5 py-3 border-t border-white/10 bg-white/[0.02] flex items-center gap-2">
+                <input type="text" id="newStudentInput" placeholder="Добавить ученика (Фамилия Имя)..." class="flex-1 bg-space-950/80 border border-white/15 focus:border-cyan-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+                <button id="addStudentBtn" class="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-sm font-bold transition-colors cursor-pointer">
+                    + Добавить
+                </button>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-white/10 bg-space-950/50 flex items-center justify-between gap-3">
+                <p class="text-xs text-slate-400">Галочка = присутствует на уроке</p>
+                <div class="flex items-center gap-2">
+                    <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm font-medium transition-colors cursor-pointer">
+                        Отмена
+                    </button>
+                    <button id="saveModalBtn" class="px-5 py-2 rounded-xl btn-glow-primary text-white text-sm font-bold cursor-pointer">
+                        Сохранить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- УВЕДОМЛЕНИЕ (TOAST) ДЛЯ ИНФОРМАЦИОННЫХ СООБЩЕНИЙ -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl glass-panel border border-cyan-400/40 text-sm text-white font-medium shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        Сообщение
+    </div>
+    <script>
+        /* Общие переменные для звуков, фона и физминутки (из исходного пульта) */
+        let soundEnabled = true;
+        let audioCtx = null;
+        let currentStage = 1;
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        /**
+         * ============================================================================
+         * 2. WEB AUDIO API (СИНТЕЗ ФУТУРИСТИЧНЫХ ЗВУКОВ)
+         * ============================================================================
+         */
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioCtx = new AudioContext();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (err) {
+                console.warn("Web Audio API не поддерживается:", err);
+            }
+        }
+
+        // Короткий звук сканера ИИ
+        function playScanTick(pitchMultiplier = 1) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520 * pitchMultiplier, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880 * pitchMultiplier, audioCtx.currentTime + 0.04);
+
+                gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.055);
+            } catch (e) {}
+        }
+
+        // Звук фиксации ученика в команду
+        function playAssignSound(isTeam1) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const freqs = isTeam1 ? [440, 659.25] : [392, 587.33]; // Разные аккорды для команд
+                freqs.forEach((f, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.06);
+
+                    gain.gain.setValueAtTime(0.12, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.26);
+                });
+            } catch (e) {}
+        }
+
+        // Победный футуристичный аккорд при завершении
+        function playVictoryChord() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25];
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.07);
+
+                    gain.gain.setValueAtTime(0.11, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.8);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.85);
+                });
+            } catch (e) {}
+        }
+
+        // Звук правильного ответа (приятный восходящий перезвон)
+        function playCorrectSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.14, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.38);
+                });
+            } catch (e) {}
+        }
+
+        // Звук неверного ответа (мягкий низкий сигнал)
+        function playWrongSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                [220, 185].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0.08, now + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.28);
+                });
+            } catch (e) {}
+        }
+        // Генератор HTML бумажной карточки задания (сохраняем точный печатный стиль)
+        function getPaperTaskCardHTML(teamNum, caseNum) {
+            if (caseNum === 1) {
+                const isT1 = teamNum === 1;
+                const finalGate = isT1 ? '1' : '&amp;';
+                const vals = isT1 ? 'A=1, B=0' : 'A=0, B=1';
+                return `
+                <div class="paper-card rounded-xl overflow-hidden flex flex-col text-[#14213D]">
+                    <!-- Верхняя полоса опасности -->
+                    <div class="h-3 hazard-stripe flex items-center justify-between px-2"></div>
+                    <div class="p-3 sm:p-4 flex flex-col gap-3">
+                        <div class="text-center font-display font-black text-base sm:text-lg tracking-wide uppercase">
+                            КЕЙС 1: <span class="text-[#C86428]">ЧТЕНИЕ ЛОГИЧЕСКОЙ СХЕМЫ</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Окно ДАНО -->
+                            <div class="rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] overflow-hidden shadow-[3px_3px_0_#14213D]">
+                                <div class="bg-[#14213D] px-2.5 py-1 flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#E07A5F]"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#F2CC8F]"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#81B29A]"></span>
+                                    <span class="ml-auto text-[10px] font-bold text-[#FBF7E9] tracking-wider">СХЕМА ГОСТ</span>
+                                </div>
+                                <div class="p-2.5 paper-grid-bg">
+                                    <div class="font-display font-black text-sm mb-1">ДАНО:</div>
+                                    <svg viewBox="0 0 260 135" class="w-full h-auto max-h-[135px]">
+                                        <text x="14" y="34" fill="#14213D" font-size="18" font-weight="800" font-family="Montserrat, sans-serif">A</text>
+                                        <text x="14" y="114" fill="#14213D" font-size="18" font-weight="800" font-family="Montserrat, sans-serif">B</text>
+                                        <!-- Провода A и B -->
+                                        <line x1="30" y1="28" x2="88" y2="28" stroke="#14213D" stroke-width="2.5"/>
+                                        <line x1="30" y1="108" x2="88" y2="108" stroke="#14213D" stroke-width="2.5"/>
+                                        <circle cx="48" cy="28" r="3" fill="#14213D"/>
+                                        <circle cx="48" cy="108" r="3" fill="#14213D"/>
+                                        <polyline points="48,28 48,92 88,92" fill="none" stroke="#14213D" stroke-width="2.5"/>
+                                        <polyline points="48,108 64,108 64,46 88,46" fill="none" stroke="#14213D" stroke-width="2.5"/>
+                                        <!-- Верхний ИЛИ (1) -->
+                                        <rect x="88" y="14" width="42" height="46" fill="#FBF7E9" stroke="#14213D" stroke-width="2.5"/>
+                                        <text x="109" y="45" fill="#14213D" font-size="22" font-weight="900" text-anchor="middle">1</text>
+                                        <!-- Нижний И (&) -->
+                                        <rect x="88" y="78" width="42" height="46" fill="#FBF7E9" stroke="#14213D" stroke-width="2.5"/>
+                                        <text x="109" y="109" fill="#14213D" font-size="22" font-weight="900" text-anchor="middle">&amp;</text>
+                                        <!-- Соединение с финальным вентилем -->
+                                        <polyline points="130,37 154,37 154,58 174,58" fill="none" stroke="#14213D" stroke-width="2.5"/>
+                                        <polyline points="130,101 154,101 154,82 174,82" fill="none" stroke="#14213D" stroke-width="2.5"/>
+                                        <!-- Финальный элемент -->
+                                        <rect x="174" y="46" width="42" height="48" fill="#FBF7E9" stroke="#14213D" stroke-width="2.5"/>
+                                        <text x="195" y="78" fill="#14213D" font-size="22" font-weight="900" text-anchor="middle">${finalGate}</text>
+                                        <line x1="216" y1="70" x2="238" y2="70" stroke="#14213D" stroke-width="2.5"/>
+                                        <text x="247" y="77" fill="#14213D" font-size="18" font-weight="900" text-anchor="middle">F</text>
+                                    </svg>
+                                </div>
+                            </div>
+                            <!-- Окно ЧТО СДЕЛАТЬ -->
+                            <div class="rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] overflow-hidden shadow-[3px_3px_0_#14213D]">
+                                <div class="bg-[#14213D] px-2.5 py-1 flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#E07A5F]"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#F2CC8F]"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#81B29A]"></span>
+                                    <span class="ml-auto text-[10px] font-bold text-[#FBF7E9] tracking-wider">ЗАДАНИЕ</span>
+                                </div>
+                                <div class="p-2.5 text-xs sm:text-[13px] space-y-1.5 font-semibold">
+                                    <div class="font-display font-black text-sm">ЧТО СДЕЛАТЬ: <span class="text-[11px] font-bold text-slate-600">(Макс. 3 балла)</span></div>
+                                    <p>1. Запиши формулу F — <span class="font-bold">1 балл</span></p>
+                                    <p>2. Подставь ${vals} — <span class="font-bold">1 балл</span></p>
+                                    <p>3. Найди выход F — <span class="font-bold">1 балл</span></p>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Нижняя плашка ПРОВЕРКА -->
+                        <div class="rounded-lg border-2 border-[#14213D] overflow-hidden">
+                            <div class="h-1.5 hazard-stripe"></div>
+                            <div class="px-3 py-1.5 bg-[#FBF7E9] text-xs sm:text-[13px] font-bold flex items-center gap-2">
+                                <span class="text-[#2A9D8F]">✔</span>
+                                <span><strong class="font-display">ПРОВЕРКА:</strong> Вызовет ли сигнал тревогу при ${vals}?</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            if (caseNum === 2) {
+                const isT1 = teamNum === 1;
+                const formula = isT1 ? 'F = ¬((A & B) ∨ (¬B & ¬C))' : 'F = ¬((A ∨ B) & (¬A ∨ C))';
+                const inputs = isT1 ? ['A = 1', 'B = 1', 'C = 0'] : ['A = 0', 'B = 1', 'C = 0'];
+                const interactiveQ = isT1 ? 'Что изменится, если C = 1? — 1 балл' : 'Что изменится, если A = 1? — 1 балл';
+                return `
+                <div class="paper-card paper-dots-bg rounded-xl p-3 sm:p-4 flex flex-col gap-3 text-[#14213D]">
+                    <div class="text-center font-display font-black text-base sm:text-lg tracking-wide border-2 border-[#14213D] bg-[#FBF7E9] py-1 px-3 rounded-lg inline-block mx-auto shadow-[2px_2px_0_#14213D]">
+                        КЕЙС 2: СБОРКА СХЕМЫ ПО ФОРМУЛЕ
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Карточка ДАНО со скрепкой -->
+                        <div class="relative rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] p-3 shadow-[3px_3px_0_#4A7C7E]">
+                            <span class="absolute -top-3 right-3 text-lg" title="Скрепка">📎</span>
+                            <div class="inline-block bg-[#14213D] text-[#FBF7E9] font-display font-black text-xs px-2.5 py-0.5 rounded mb-2">ДАНО:</div>
+                            <div class="font-mono font-extrabold text-sm sm:text-[15px] mb-2 leading-snug">${formula}</div>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="font-mono font-bold text-xs sm:text-sm space-y-0.5">
+                                    <div>${inputs[0]}</div>
+                                    <div>${inputs[1]}</div>
+                                    <div>${inputs[2]}</div>
+                                </div>
+                                <!-- Эскиз вентилей -->
+                                <svg viewBox="0 0 110 68" class="w-24 h-auto shrink-0 opacity-85">
+                                    <line x1="2" y1="14" x2="18" y2="14" stroke="#14213D" stroke-width="2"/>
+                                    <line x1="2" y1="26" x2="18" y2="26" stroke="#14213D" stroke-width="2"/>
+                                    <rect x="18" y="8" width="24" height="24" fill="none" stroke="#14213D" stroke-width="2"/>
+                                    <text x="30" y="25" fill="#14213D" font-size="13" font-weight="800" text-anchor="middle">&amp;</text>
+                                    <line x1="2" y1="44" x2="18" y2="44" stroke="#14213D" stroke-width="2"/>
+                                    <line x1="2" y1="56" x2="18" y2="56" stroke="#14213D" stroke-width="2"/>
+                                    <rect x="18" y="38" width="24" height="24" fill="none" stroke="#14213D" stroke-width="2"/>
+                                    <text x="30" y="55" fill="#14213D" font-size="13" font-weight="800" text-anchor="middle">1</text>
+                                    <polyline points="42,20 56,20 56,29 66,29" fill="none" stroke="#14213D" stroke-width="2"/>
+                                    <polyline points="42,50 56,50 56,41 66,41" fill="none" stroke="#14213D" stroke-width="2"/>
+                                    <rect x="66" y="22" width="24" height="26" fill="none" stroke="#14213D" stroke-width="2"/>
+                                    <text x="78" y="40" fill="#14213D" font-size="13" font-weight="800" text-anchor="middle">1</text>
+                                    <circle cx="94" cy="35" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                                    <line x1="98" y1="35" x2="108" y2="35" stroke="#14213D" stroke-width="2"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <!-- Карточка ЧТО СДЕЛАТЬ -->
+                        <div class="relative rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] p-3 shadow-[3px_3px_0_#4A7C7E]">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-[#14213D] text-[#FBF7E9] font-display font-black text-xs px-2.5 py-0.5 rounded">ЧТО СДЕЛАТЬ:</span>
+                                <span class="text-[11px] font-bold text-slate-600">(Макс. 4 балла)</span>
+                            </div>
+                            <div class="text-xs sm:text-[13px] font-semibold space-y-1.5">
+                                <p>☑ 1. Разбей формулу по действиям — <strong>1 балл</strong></p>
+                                <p>2️⃣ 2. Нарисуй логические вентили — <strong>1 балл</strong></p>
+                                <p>➡ 3. Вычисли F по шагам — <strong>1 балл</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Пунктирная оранжевая рамка ИНТЕРАКТИВ -->
+                    <div class="rounded-lg border-2 border-dashed border-[#C86428] bg-[#FFF8EB] px-3 py-1.5 text-xs sm:text-[13px] font-bold flex items-center gap-2">
+                        <span class="text-[#C86428] font-display font-black">! ИНТЕРАКТИВ:</span>
+                        <span>${interactiveQ}</span>
+                    </div>
+                </div>`;
+            }
+
+            // Кейс 3 (Задание)
+            const isT1 = teamNum === 1;
+            const rows = isT1
+                ? [['0','0','0'], ['0','1','0'], ['1','0','1'], ['1','1','?']]
+                : [['0','0','0'], ['0','1','1'], ['1','0','?'], ['1','1','0']];
+            const rowsHTML = rows.map(r => `
+                <tr class="border-t border-[#14213D]">
+                    <td class="py-1 text-center font-mono font-bold border-r border-[#14213D]">${r[0]}</td>
+                    <td class="py-1 text-center font-mono font-bold border-r border-[#14213D]">${r[1]}</td>
+                    <td class="py-1 text-center font-mono font-bold">
+                        ${r[2] === '?' ? '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-500/20 border-2 border-rose-600 text-rose-700 font-black">?</span>' : r[2]}
+                    </td>
+                </tr>
+            `).join('');
+
+            return `
+            <div class="paper-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 text-[#14213D]">
+                <div class="text-center font-display font-black text-base sm:text-lg tracking-wide">
+                    КЕЙС 3: ПОИСК ОШИБКИ В ТАБЛИЦЕ
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Левая панель ДАНО -->
+                    <div class="rounded-lg border-2 border-[#14213D] paper-grid-bg p-2.5">
+                        <div class="inline-flex items-center gap-1.5 bg-[#81B29A]/40 border border-[#14213D] px-2.5 py-0.5 rounded font-display font-black text-xs mb-2">
+                            <span>🔍</span> ДАНО:
+                        </div>
+                        <table class="w-full border-2 border-[#14213D] bg-[#FBF7E9] text-sm">
+                            <thead>
+                                <tr class="bg-[#14213D]/10 font-display font-black">
+                                    <th class="py-1 border-r border-[#14213D]">A</th>
+                                    <th class="py-1 border-r border-[#14213D]">B</th>
+                                    <th class="py-1">F</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHTML}</tbody>
+                        </table>
+                    </div>
+                    <!-- Правая панель ЧТО СДЕЛАТЬ -->
+                    <div class="rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] p-2.5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="inline-flex items-center gap-1.5 bg-[#457B9D]/25 border border-[#14213D] px-2.5 py-0.5 rounded font-display font-black text-xs">
+                                    <span>⚙</span> ЧТО СДЕЛАТЬ:
+                                </span>
+                                <span class="text-[10px] font-bold text-slate-600">(Макс. 3 балла)</span>
+                            </div>
+                            <div class="text-xs sm:text-[13px] font-semibold space-y-2 mt-2">
+                                <p>1. Проверь каждую строку таблицы — <span class="px-1.5 py-0.5 rounded bg-amber-300/60 font-bold">1 балл</span></p>
+                                <p>2. Найди сбойную строку — <span class="px-1.5 py-0.5 rounded bg-amber-300/60 font-bold">1 балл</span></p>
+                                <p>3. Исправь значение F — <span class="px-1.5 py-0.5 rounded bg-amber-300/60 font-bold">1 балл</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="rounded-lg border-2 border-[#14213D] bg-[#FBF7E9] px-3 py-1.5 text-xs sm:text-[13px] font-semibold flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-amber-300/70 border border-[#14213D] font-display font-black text-[11px]">ИНТЕРАКТИВ:</span>
+                    <span>Назови входные сигналы, при которых срабатывает F = 1</span>
+                </div>
+            </div>`;
+        }
+
+        // Генератор HTML бумажной карточки РЕШЕНИЕ И ОТВЕТ
+        function getPaperAnswerCardHTML(teamNum, caseNum) {
+            const isT1 = teamNum === 1;
+
+            if (caseNum === 1) {
+                const aVal = isT1 ? '1' : '0';
+                const bVal = isT1 ? '0' : '1';
+                const finalGate = isT1 ? '1' : '&amp;';
+                const fVal = isT1 ? '1' : '0';
+                const formula = isT1 ? 'F = (A ∨ B) ∨ (A & B)' : 'F = (A ∨ B) & (A & B)';
+                const subst = isT1 ? '(1 ∨ 0) ∨ (1 & 0) = 1 ∨ 0 = 1' : '(0 ∨ 1) & (0 & 1) = 1 & 0 = 0';
+                const conclusion = isT1 ? 'F = 1 (сигнал тревоги сработает)' : 'F = 0 (сигнал тревоги не сработает)';
+
+                return `
+                <div class="paper-card paper-grid-bg rounded-xl p-3 sm:p-4 flex flex-col gap-3 text-[#14213D]">
+                    <div class="text-center font-display font-black text-base sm:text-lg tracking-wide text-[#14213D]">
+                        КЕЙС 1: РЕШЕНИЕ И ОТВЕТ
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                        <div>
+                            <div class="font-display font-black text-xs mb-1">ЛОГИЧЕСКАЯ СХЕМА (ГОСТ):</div>
+                            <svg viewBox="0 0 275 135" class="w-full h-auto max-h-[140px]">
+                                <text x="2" y="31" fill="#14213D" font-size="13" font-weight="800">A=${aVal}</text>
+                                <text x="2" y="51" fill="#14213D" font-size="13" font-weight="800">B=${bVal}</text>
+                                <text x="2" y="95" fill="#14213D" font-size="13" font-weight="800">A=${aVal}</text>
+                                <text x="2" y="115" fill="#14213D" font-size="13" font-weight="800">B=${bVal}</text>
+                                <line x1="36" y1="26" x2="82" y2="26" stroke="#14213D" stroke-width="2.2"/>
+                                <line x1="36" y1="46" x2="82" y2="46" stroke="#14213D" stroke-width="2.2"/>
+                                <line x1="36" y1="90" x2="82" y2="90" stroke="#14213D" stroke-width="2.2"/>
+                                <line x1="36" y1="110" x2="82" y2="110" stroke="#14213D" stroke-width="2.2"/>
+                                <rect x="82" y="14" width="38" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2.2"/>
+                                <text x="101" y="43" fill="#14213D" font-size="20" font-weight="900" text-anchor="middle">1</text>
+                                <rect x="82" y="78" width="38" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2.2"/>
+                                <text x="101" y="107" fill="#14213D" font-size="20" font-weight="900" text-anchor="middle">&amp;</text>
+                                <!-- Красные промежуточные сигналы -->
+                                <text x="128" y="30" fill="#DC2626" font-size="15" font-weight="900">1</text>
+                                <text x="128" y="94" fill="#DC2626" font-size="15" font-weight="900">0</text>
+                                <polyline points="120,36 150,36 150,58 170,58" fill="none" stroke="#14213D" stroke-width="2.2"/>
+                                <polyline points="120,100 150,100 150,82 170,82" fill="none" stroke="#14213D" stroke-width="2.2"/>
+                                <rect x="170" y="46" width="38" height="46" fill="#FBF7E9" stroke="#14213D" stroke-width="2.2"/>
+                                <text x="189" y="76" fill="#14213D" font-size="20" font-weight="900" text-anchor="middle">${finalGate}</text>
+                                <text x="214" y="61" fill="#DC2626" font-size="15" font-weight="900">${fVal}</text>
+                                <line x1="208" y1="69" x2="236" y2="69" stroke="#14213D" stroke-width="2.2"/>
+                                <text x="255" y="75" fill="#14213D" font-size="15" font-weight="900" text-anchor="middle">F=${fVal}</text>
+                            </svg>
+                        </div>
+                        <div class="bg-[#FBF7E9]/90 rounded-lg border border-[#14213D]/30 p-2.5 text-xs sm:text-[13px] space-y-1.5 font-semibold">
+                            <div class="font-display font-black text-xs text-[#334155]">ПОШАГОВОЕ РЕШЕНИЕ:</div>
+                            <p>1. Формула: <strong>${formula}</strong></p>
+                            <p>2. Подстановка: <strong>${subst}</strong></p>
+                            <p class="text-emerald-800 font-bold">3. Ответ: ${conclusion}</p>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            if (caseNum === 2) {
+                const formula = isT1 ? 'F = ¬((A & B) ∨ (¬B & ¬C))' : 'F = ¬((A ∨ B) & (¬A ∨ C))';
+                const step1 = isT1
+                    ? '1. При A=1, B=1, C=0: ¬((1&1) ∨ (0&1)) = ¬(1 ∨ 0) = 0'
+                    : '1. При A=0, B=1, C=0: ¬((0∨1) & (1∨0)) = ¬(1 & 1) = 0';
+                const step2 = isT1
+                    ? '2. При C=1: ¬((1&1) ∨ (0&0)) = ¬(1 ∨ 0) = 0'
+                    : '2. При A=1: ¬((1∨1) & (0∨0)) = ¬(1 & 0) = 1';
+                const step3 = isT1
+                    ? '3. Ответ: F = 0 (выход не изменится)'
+                    : '3. Ответ: F = 1 (выход изменится с 0 на 1)';
+
+                const svgScheme = isT1 ? `
+                    <svg viewBox="0 0 260 130" class="w-full h-auto max-h-[135px]">
+                        <text x="6" y="25" fill="#14213D" font-size="14" font-weight="800">A</text>
+                        <text x="6" y="47" fill="#14213D" font-size="14" font-weight="800">B</text>
+                        <line x1="20" y1="20" x2="48" y2="20" stroke="#14213D" stroke-width="2"/>
+                        <line x1="20" y1="42" x2="48" y2="42" stroke="#14213D" stroke-width="2"/>
+                        <rect x="48" y="10" width="32" height="42" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="64" y="37" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">&amp;</text>
+                        <!-- Нижняя ветка ¬B & ¬C -->
+                        <text x="6" y="83" fill="#14213D" font-size="14" font-weight="800">B</text>
+                        <text x="6" y="113" fill="#14213D" font-size="14" font-weight="800">C</text>
+                        <line x1="20" y1="78" x2="36" y2="78" stroke="#14213D" stroke-width="2"/>
+                        <rect x="36" y="68" width="22" height="20" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <circle cx="62" cy="78" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <line x1="66" y1="78" x2="82" y2="78" stroke="#14213D" stroke-width="2"/>
+                        <line x1="20" y1="108" x2="36" y2="108" stroke="#14213D" stroke-width="2"/>
+                        <rect x="36" y="98" width="22" height="20" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <circle cx="62" cy="108" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <line x1="66" y1="108" x2="82" y2="108" stroke="#14213D" stroke-width="2"/>
+                        <rect x="82" y="70" width="32" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="98" y="98" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">&amp;</text>
+                        <!-- Объединение в ИЛИ -> инвертор -> F -->
+                        <polyline points="80,31 132,31 132,54 148,54" fill="none" stroke="#14213D" stroke-width="2"/>
+                        <polyline points="114,92 132,92 132,74 148,74" fill="none" stroke="#14213D" stroke-width="2"/>
+                        <rect x="148" y="42" width="34" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="165" y="70" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">1</text>
+                        <line x1="182" y1="64" x2="196" y2="64" stroke="#14213D" stroke-width="2"/>
+                        <rect x="196" y="52" width="20" height="24" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <circle cx="220" cy="64" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <line x1="224" y1="64" x2="242" y2="64" stroke="#14213D" stroke-width="2"/>
+                        <text x="251" y="69" fill="#14213D" font-size="15" font-weight="900" text-anchor="middle">F</text>
+                    </svg>` : `
+                    <svg viewBox="0 0 260 130" class="w-full h-auto max-h-[135px]">
+                        <text x="6" y="25" fill="#14213D" font-size="14" font-weight="800">A</text>
+                        <text x="6" y="47" fill="#14213D" font-size="14" font-weight="800">B</text>
+                        <line x1="20" y1="20" x2="48" y2="20" stroke="#14213D" stroke-width="2"/>
+                        <line x1="20" y1="42" x2="48" y2="42" stroke="#14213D" stroke-width="2"/>
+                        <rect x="48" y="10" width="32" height="42" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="64" y="37" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">1</text>
+                        <!-- Нижняя ветка ¬A ∨ C -->
+                        <text x="6" y="83" fill="#14213D" font-size="14" font-weight="800">A</text>
+                        <text x="6" y="113" fill="#14213D" font-size="14" font-weight="800">C</text>
+                        <line x1="20" y1="78" x2="36" y2="78" stroke="#14213D" stroke-width="2"/>
+                        <rect x="36" y="68" width="22" height="20" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <circle cx="62" cy="78" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <line x1="66" y1="78" x2="82" y2="78" stroke="#14213D" stroke-width="2"/>
+                        <line x1="20" y1="108" x2="82" y2="108" stroke="#14213D" stroke-width="2"/>
+                        <rect x="82" y="70" width="32" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="98" y="98" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">1</text>
+                        <!-- Объединение в И -> инвертор -> F -->
+                        <polyline points="80,31 132,31 132,54 148,54" fill="none" stroke="#14213D" stroke-width="2"/>
+                        <polyline points="114,92 132,92 132,74 148,74" fill="none" stroke="#14213D" stroke-width="2"/>
+                        <rect x="148" y="42" width="34" height="44" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <text x="165" y="70" fill="#14213D" font-size="17" font-weight="900" text-anchor="middle">&amp;</text>
+                        <line x1="182" y1="64" x2="196" y2="64" stroke="#14213D" stroke-width="2"/>
+                        <rect x="196" y="52" width="20" height="24" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <circle cx="220" cy="64" r="3.5" fill="#FBF7E9" stroke="#14213D" stroke-width="2"/>
+                        <line x1="224" y1="64" x2="242" y2="64" stroke="#14213D" stroke-width="2"/>
+                        <text x="251" y="69" fill="#14213D" font-size="15" font-weight="900" text-anchor="middle">F</text>
+                    </svg>`;
+
+                return `
+                <div class="paper-card paper-grid-bg rounded-xl p-3 sm:p-4 flex flex-col gap-3 text-[#14213D]">
+                    <div class="text-center font-display font-black text-base sm:text-lg tracking-wide">
+                        <span class="text-[#881337]">КЕЙС 2:</span> РЕШЕНИЕ И ОТВЕТ
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="rounded-lg bg-[#F1E8C9] border border-[#14213D]/30 p-2.5">
+                            <div class="font-display font-black text-xs mb-1">СХЕМА ПО ГОСТ:</div>
+                            <div class="font-mono font-bold text-xs mb-1">${formula}</div>
+                            ${svgScheme}
+                        </div>
+                        <div class="relative rounded-lg bg-[#F1E8C9] border border-[#14213D]/30 p-2.5 text-xs sm:text-[13px] space-y-1.5 font-semibold">
+                            <span class="absolute -top-3 left-3 text-lg">📎</span>
+                            <div class="font-display font-black text-xs">ПОШАГОВОЕ РЕШЕНИЕ:</div>
+                            <p>${step1}</p>
+                            <p>${step2}</p>
+                            <p class="text-emerald-900 font-bold">${step3}</p>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            // Кейс 3 (Ответ)
+            const rows = isT1
+                ? [['0','0','0',false], ['0','1','0',false], ['1','0','1',false], ['1','1','0',true]]
+                : [['0','0','0',false], ['0','1','1',false], ['1','0','0',true], ['1','1','0',false]];
+            const rowsHTML = rows.map(r => `
+                <tr class="border-t border-[#14213D] ${r[3] ? 'marker-green font-black' : ''}">
+                    <td class="py-1 text-center font-mono border-r border-[#14213D]">${r[0]}</td>
+                    <td class="py-1 text-center font-mono border-r border-[#14213D]">${r[1]}</td>
+                    <td class="py-1 text-center font-mono">${r[2]}</td>
+                </tr>
+            `).join('');
+
+            const s1 = isT1 ? '1. Формула по таблице: F = A & ¬B' : '1. Формула по таблице: F = ¬A & B';
+            const s2 = isT1 ? '2. Сбойная строка: при A=1, B=1 выход F = 0' : '2. Сбойная строка: при A=1, B=0 выход F = 0';
+            const s3 = isT1 ? '3. Интерактив: F = 1 сработает только при A=1, B=0' : '3. Интерактив: F = 1 сработает только при A=0, B=1';
+
+            return `
+            <div class="paper-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 text-[#14213D]">
+                <div class="text-center font-display font-black text-base sm:text-lg tracking-wide flex items-center justify-center gap-2">
+                    <span>КЕЙС 3: РЕШЕНИЕ И ОТВЕТ</span>
+                    <span>🔎</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="rounded-lg border-2 border-[#14213D]/30 bg-white p-2.5 shadow-sm">
+                        <div class="font-display font-black text-xs mb-2">ИСПРАВЛЕННАЯ ТАБЛИЦА:</div>
+                        <table class="w-full border-2 border-[#14213D] text-sm">
+                            <thead>
+                                <tr class="bg-[#14213D]/10 font-display font-black">
+                                    <th class="py-1 border-r border-[#14213D]">A</th>
+                                    <th class="py-1 border-r border-[#14213D]">B</th>
+                                    <th class="py-1">F</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHTML}</tbody>
+                        </table>
+                    </div>
+                    <div class="relative rounded-lg border-2 border-[#14213D]/30 bg-white p-2.5 shadow-sm text-xs sm:text-[13px] space-y-2 font-semibold">
+                        <span class="absolute -top-2.5 right-3 text-lg">📎</span>
+                        <div class="font-display font-black text-xs">ПОШАГОВОЕ РЕШЕНИЕ:</div>
+                        <p>${s1}</p>
+                        <p>${s2}</p>
+                        <p class="text-emerald-800 font-bold">${s3}</p>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+
+        /**
+         * ============================================================================
+         * 7. ФОНОВЫЙ CANVAS: НЕЙРОННАЯ СЕТЬ
+         * ============================================================================
+         */
+        const bgCanvas = document.getElementById('neuralBgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeBgCanvas() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        function initParticles() {
+            const count = Math.min(65, Math.floor((bgCanvas.width * bgCanvas.height) / 22000));
+            particles = [];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    vx: (Math.random() - 0.5) * 0.45,
+                    vy: (Math.random() - 0.5) * 0.45,
+                    r: Math.random() * 1.8 + 1,
+                    color: Math.random() > 0.5 ? 'rgba(0, 240, 255, 0.5)' : 'rgba(181, 55, 242, 0.5)'
+                });
+            }
+        }
+
+        function animateNeuralBg() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+                if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+
+                bgCtx.beginPath();
+                bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                bgCtx.fillStyle = p.color;
+                bgCtx.fill();
+
+                for (let j = i + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const dx = p.x - p2.x;
+                    const dy = p.y - p2.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 140) {
+                        bgCtx.beginPath();
+                        bgCtx.moveTo(p.x, p.y);
+                        bgCtx.lineTo(p2.x, p2.y);
+                        bgCtx.strokeStyle = `rgba(100, 180, 255, ${(1 - dist / 140) * 0.14})`;
+                        bgCtx.lineWidth = 0.8;
+                        bgCtx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animateNeuralBg);
+        }
+
+        /**
+         * ============================================================================
+         * 8. CANVAS КОНФЕТТИ ПРИ ЗАВЕРШЕНИИ
+         * ============================================================================
+         */
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiPieces = [];
+        let confettiRunning = false;
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        function launchConfetti() {
+            confettiPieces = [];
+            const colors = ['#00f0ff', '#b537f2', '#38bdf8', '#e879f9', '#ffffff'];
+            for (let i = 0; i < 130; i++) {
+                confettiPieces.push({
+                    x: confettiCanvas.width * 0.5 + (Math.random() - 0.5) * 200,
+                    y: confettiCanvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 16,
+                    vy: (Math.random() - 0.85) * 18,
+                    size: Math.random() * 7 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 12,
+                    gravity: 0.32,
+                    alpha: 1
+                });
+            }
+            if (!confettiRunning) {
+                confettiRunning = true;
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let alive = 0;
+
+            confettiPieces.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += p.gravity;
+                p.vx *= 0.99;
+                p.rotation += p.rotSpeed;
+                if (p.y > confettiCanvas.height * 0.75) {
+                    p.alpha -= 0.025;
+                }
+
+                if (p.alpha > 0) {
+                    alive++;
+                    cCtx.save();
+                    cCtx.translate(p.x, p.y);
+                    cCtx.rotate((p.rotation * Math.PI) / 180);
+                    cCtx.globalAlpha = Math.max(0, p.alpha);
+                    cCtx.fillStyle = p.color;
+                    cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    cCtx.restore();
+                }
+            });
+
+            if (alive > 0) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                confettiRunning = false;
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8.5. ЭТАП 4: РАЗМИНКА (JUST DANCE / CYBER BREAK + WEB AUDIO SEQUENCER)
+         * ============================================================================
+         */
+        const WARMUP_MOVES = [
+            {
+                id: 0,
+                title: "Сброс системы",
+                subtitle: "Шея и плечи",
+                duration: 15,
+                icon: "🔄",
+                desc: "Плавные ритмичные наклоны головы влево-вправо и энергичные подъёмы плеч в такт биту."
+            },
+            {
+                id: 1,
+                title: "Волна сигнала",
+                subtitle: "Руки и грув",
+                duration: 15,
+                icon: "🌊",
+                desc: "Стильная волна руками (как в танце) и лёгкий пружинистый кач корпусом под музыку."
+            },
+            {
+                id: 2,
+                title: "Режим кодера",
+                subtitle: "Кисти и пальцы",
+                duration: 15,
+                icon: "⌨️",
+                desc: "Активное встряхивание кистей, вращение запястьями и ритмичные раскрытия пальцев перед собой."
+            },
+            {
+                id: 3,
+                title: "Логический свитч",
+                subtitle: "Повороты корпуса",
+                duration: 15,
+                icon: "🔀",
+                desc: "Динамичные повороты корпуса влево и вправо с согнутыми руками на уровне груди под чёткий бит."
+            },
+            {
+                id: 4,
+                title: "Финальный буст",
+                subtitle: "Хлопки и энергия",
+                duration: 15,
+                icon: "⚡",
+                desc: "Подъём рук вверх, ритмичные хлопки над головой и финальный танцевальный кач!"
+            }
+        ];
+
+        const WARMUP_TRACKS = {
+            cyberpop: {
+                name: "Cyber Pop",
+                bpm: 116,
+                bass: [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98],
+                lead: [440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25]
+            },
+            synthwave: {
+                name: "Synthwave Groove",
+                bpm: 110,
+                bass: [98, 98, 116.54, 130.81, 146.83, 130.81, 116.54, 87.31],
+                lead: [392, 466.16, 587.33, 523.25, 466.16, 392, 349.23, 392]
+            },
+            lofi: {
+                name: "Lo-Fi Energy",
+                bpm: 105,
+                bass: [130.81, 0, 146.83, 164.81, 196, 0, 164.81, 146.83],
+                lead: [523.25, 659.25, 0, 587.33, 493.88, 0, 440, 523.25]
+            }
+        };
+
+        let warmupTrainer = 'cat'; // 'cat' | 'dancer' | 'robot'
+        let warmupTrackKey = 'cyberpop';
+        let warmupRunning = false;
+        let warmupCountdownActive = false;
+        let warmupMoveIndex = 0;
+        let warmupMoveElapsed = 0;
+        let warmupLastFrameTime = 0;
+        let warmupBeatPhase = 0;
+        let warmupBeatIndex = 0;
+        let warmupLastStep = -1;
+        let warmupVolume = 0.65;
+        let warmupEqBars = new Array(24).fill(0.15);
+        let warmupSparks = [];
+
+        // Пользовательский MP3
+        let customMp3Audio = null;
+        let customMp3Url = null;
+
+        // DOM-элементы Этапа 4
+        const warmupCanvas = document.getElementById('warmupStageCanvas');
+        const wCtx = warmupCanvas.getContext('2d');
+        const warmupTrackSelect = document.getElementById('warmupTrackSelect');
+        const warmupMp3Input = document.getElementById('warmupMp3Input');
+        const warmupVolumeSlider = document.getElementById('warmupVolumeSlider');
+        const customMp3Badge = document.getElementById('customMp3Badge');
+        const customMp3Name = document.getElementById('customMp3Name');
+        const clearMp3Btn = document.getElementById('clearMp3Btn');
+        const warmupCountdownOverlay = document.getElementById('warmupCountdownOverlay');
+        const warmupCountdownText = document.getElementById('warmupCountdownText');
+        const warmupCompleteOverlay = document.getElementById('warmupCompleteOverlay');
+        const warmupReplayBtn = document.getElementById('warmupReplayBtn');
+        const warmupMoveBadge = document.getElementById('warmupMoveBadge');
+        const warmupMoveTitle = document.getElementById('warmupMoveTitle');
+        const warmupMoveSubtitle = document.getElementById('warmupMoveSubtitle');
+        const warmupMoveDesc = document.getElementById('warmupMoveDesc');
+        const warmupMoveTimerText = document.getElementById('warmupMoveTimerText');
+        const warmupTimerRing = document.getElementById('warmupTimerRing');
+        const warmupNextMoveText = document.getElementById('warmupNextMoveText');
+        const warmupNextMoveIcon = document.getElementById('warmupNextMoveIcon');
+        const warmupSegmentsBar = document.getElementById('warmupSegmentsBar');
+        const warmupTotalTimeText = document.getElementById('warmupTotalTimeText');
+        const warmupStartPauseBtn = document.getElementById('warmupStartPauseBtn');
+        const warmupRestartBtn = document.getElementById('warmupRestartBtn');
+        const warmupSkipBtn = document.getElementById('warmupSkipBtn');
+
+        function selectWarmupTrainer(trainerKey) {
+            warmupTrainer = trainerKey;
+            ['cat', 'dancer', 'robot'].forEach(key => {
+                const btn = document.getElementById(`trainerBtn-${key}`);
+                if (!btn) return;
+                if (key === trainerKey) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-cyan-500/25 border border-cyan-400 text-cyan-100 shadow-[0_0_12px_rgba(0,240,255,0.25)]';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-transparent border border-transparent text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        function resizeWarmupCanvas() {
+            if (!warmupCanvas || !warmupCanvas.parentElement) return;
+            const rect = warmupCanvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                warmupCanvas.width = rect.width;
+                warmupCanvas.height = rect.height;
+            }
+        }
+
+        // Синтез 1/8 шага бита на Web Audio API
+        function playWarmupSynthStep(step8) {
+            if (!soundEnabled || customMp3Audio) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const track = WARMUP_TRACKS[warmupTrackKey];
+                const vol = warmupVolume * 0.35;
+                if (vol <= 0.001) return;
+
+                // 1. Кик на чётные доли (0, 2, 4, 6)
+                if (step8 % 2 === 0) {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(145, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+                    gain.gain.setValueAtTime(vol * 1.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                }
+
+                // 2. Снэйр / Клэп на 2-ю и 4-ю доли (step8 === 2 || step8 === 6)
+                if (step8 === 2 || step8 === 6) {
+                    const bufferSize = audioCtx.sampleRate * 0.09;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'highpass';
+                    filter.frequency.value = 1100;
+                    const gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(vol * 0.55, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    noise.start(now);
+                }
+
+                // 3. Хэт на слабые восьмые
+                if (step8 % 2 === 1) {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(6500, now);
+                    gain.gain.setValueAtTime(vol * 0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.035);
+                }
+
+                // 4. Бас
+                const bassFreq = track.bass[step8 % track.bass.length];
+                if (bassFreq > 0) {
+                    const osc = audioCtx.createOscillator();
+                    const filter = audioCtx.createBiquadFilter();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(bassFreq, now);
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(620, now);
+                    gain.gain.setValueAtTime(vol * 0.38, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                }
+
+                // 5. Мелодичный синт
+                const leadFreq = track.lead[step8 % track.lead.length];
+                if (leadFreq > 0) {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = warmupTrackKey === 'lofi' ? 'sine' : 'triangle';
+                    osc.frequency.setValueAtTime(leadFreq, now);
+                    gain.gain.setValueAtTime(vol * 0.26, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                }
+            } catch (e) {}
+        }
+
+        function formatMMSS(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+        }
+
+        function renderWarmupUI() {
+            const move = WARMUP_MOVES[warmupMoveIndex];
+            const nextMove = WARMUP_MOVES[warmupMoveIndex + 1];
+
+            warmupMoveBadge.textContent = `Движение ${warmupMoveIndex + 1} из ${WARMUP_MOVES.length}`;
+            warmupMoveTitle.textContent = move.title;
+            warmupMoveSubtitle.textContent = move.subtitle;
+            warmupMoveDesc.textContent = move.desc;
+
+            const remaining = Math.max(0, Math.ceil(move.duration - warmupMoveElapsed));
+            warmupMoveTimerText.textContent = remaining;
+            const circumference = 169.65;
+            const progress = Math.min(1, warmupMoveElapsed / move.duration);
+            warmupTimerRing.style.strokeDashoffset = circumference * progress;
+
+            if (nextMove) {
+                warmupNextMoveText.textContent = `${nextMove.title} (${nextMove.subtitle})`;
+                warmupNextMoveIcon.textContent = nextMove.icon;
+            } else {
+                warmupNextMoveText.textContent = "Финиш и перезагрузка!";
+                warmupNextMoveIcon.textContent = "🏆";
+            }
+
+            // Общее время
+            const totalDuration = WARMUP_MOVES.reduce((acc, m) => acc + m.duration, 0);
+            const elapsedTotal = warmupMoveIndex * 15 + warmupMoveElapsed;
+            warmupTotalTimeText.textContent = `${formatMMSS(elapsedTotal)} / ${formatMMSS(totalDuration)}`;
+
+            // 5 кликабельных сегментов прогресс-бара
+            warmupSegmentsBar.innerHTML = WARMUP_MOVES.map((m, idx) => {
+                let fillPct = 0;
+                if (idx < warmupMoveIndex) fillPct = 100;
+                else if (idx === warmupMoveIndex) fillPct = Math.min(100, (warmupMoveElapsed / m.duration) * 100);
+
+                const activeBorder = idx === warmupMoveIndex ? 'border-cyan-400' : 'border-white/15';
+                return `
+                    <button onclick="jumpToWarmupMove(${idx})" class="h-3 rounded-full bg-white/10 border ${activeBorder} overflow-hidden relative cursor-pointer" title="${idx + 1}. ${m.title}">
+                        <div class="h-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-100" style="width: ${fillPct}%"></div>
+                    </button>
+                `;
+            }).join('');
+
+            warmupStartPauseBtn.innerHTML = warmupRunning
+                ? '<span>⏸ Пауза</span>'
+                : '<span>▶ Старт разминки</span>';
+        }
+
+        function jumpToWarmupMove(idx) {
+            warmupMoveIndex = Math.max(0, Math.min(WARMUP_MOVES.length - 1, idx));
+            warmupMoveElapsed = 0;
+            warmupCompleteOverlay.classList.add('hidden');
+            renderWarmupUI();
+        }
+
+        function updateBeatDots(beatIdx) {
+            for (let i = 0; i < 4; i++) {
+                const dot = document.getElementById(`beatDot${i}`);
+                if (!dot) continue;
+                if (i === beatIdx && warmupRunning) {
+                    dot.className = 'w-6 h-6 rounded-full bg-cyan-400 border border-white text-xs font-display font-black text-space-950 flex items-center justify-center scale-110 shadow-[0_0_14px_#00f0ff] transition-all duration-75';
+                } else {
+                    dot.className = 'w-6 h-6 rounded-full bg-white/10 border border-white/20 text-xs font-display font-black text-slate-400 flex items-center justify-center transition-all duration-100';
+                }
+            }
+        }
+
+        async function startWarmupWithCountdown() {
+            if (warmupCountdownActive) return;
+            initAudio();
+            warmupCompleteOverlay.classList.add('hidden');
+
+            // Если начинаем с самого начала — делаем обратный отсчёт 3-2-1-GO!
+            if (warmupMoveIndex === 0 && warmupMoveElapsed < 0.2) {
+                warmupCountdownActive = true;
+                warmupCountdownOverlay.classList.remove('hidden');
+                const steps = ['3', '2', '1', 'GO!'];
+                for (let i = 0; i < steps.length; i++) {
+                    if (!warmupCountdownActive) return;
+                    warmupCountdownText.textContent = steps[i];
+                    playScanTick(i === 3 ? 1.8 : 1 + i * 0.15);
+                    await sleep(650);
+                }
+                warmupCountdownOverlay.classList.add('hidden');
+                warmupCountdownActive = false;
+            }
+
+            warmupRunning = true;
+            warmupLastFrameTime = performance.now();
+            warmupLastStep = -1;
+            if (customMp3Audio) {
+                customMp3Audio.volume = soundEnabled ? warmupVolume : 0;
+                customMp3Audio.play().catch(() => {});
+            }
+            renderWarmupUI();
+        }
+
+        function stopWarmupPlayback() {
+            warmupRunning = false;
+            warmupCountdownActive = false;
+            warmupCountdownOverlay.classList.add('hidden');
+            if (customMp3Audio) {
+                customMp3Audio.pause();
+            }
+            updateBeatDots(-1);
+            renderWarmupUI();
+        }
+
+        function restartWarmup() {
+            stopWarmupPlayback();
+            warmupMoveIndex = 0;
+            warmupMoveElapsed = 0;
+            warmupCompleteOverlay.classList.add('hidden');
+            if (customMp3Audio) customMp3Audio.currentTime = 0;
+            renderWarmupUI();
+        }
+
+        function spawnWarmupSparks(cx, cy, count = 12) {
+            const colors = ['#00f0ff', '#b537f2', '#f472b6', '#34d399', '#facc15'];
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.5 + Math.random() * 4;
+                warmupSparks.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    life: 1,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: 2 + Math.random() * 3.5
+                });
+            }
+        }
+
+        // Отрисовка шарнирного персонажа-тренера на сцене
+        function drawWarmupTrainer(ctx, cx, cy, scale, phase, moveIdx) {
+            const beatSin = Math.sin(phase * Math.PI * 2);
+            const beatCos = Math.cos(phase * Math.PI * 2);
+            const halfSin = Math.sin(phase * Math.PI);
+            const pulse = Math.abs(beatSin);
+
+            // Базовая поза
+            let bounceY = Math.abs(beatSin) * -10;
+            let torsoTilt = 0;
+            let headTilt = 0;
+            let shoulderOffsetL = 0;
+            let shoulderOffsetR = 0;
+
+            // Углы рук (в радианах, 0 = вниз)
+            let lUpper = 0.25, lLower = 0.25;
+            let rUpper = -0.25, rLower = -0.25;
+            let lLeg = 0.12, rLeg = -0.12;
+
+            if (moveIdx === 0) {
+                // 1. Сброс системы (Шея и плечи)
+                headTilt = halfSin * 0.35;
+                shoulderOffsetL = beatSin > 0 ? -10 * beatSin : 0;
+                shoulderOffsetR = beatSin < 0 ? 10 * beatSin : 0;
+                lUpper = 0.22; lLower = 0.35;
+                rUpper = -0.22; rLower = -0.35;
+                bounceY = pulse * -5;
+            } else if (moveIdx === 1) {
+                // 2. Волна сигнала (Руки и грув)
+                torsoTilt = halfSin * 0.14;
+                lUpper = -1.2 + Math.sin(phase * Math.PI * 2) * 0.65;
+                lLower = lUpper - 0.5 + Math.cos(phase * Math.PI * 2) * 0.5;
+                rUpper = 1.2 + Math.sin(phase * Math.PI * 2 + 1.2) * 0.65;
+                rLower = rUpper + 0.5 + Math.cos(phase * Math.PI * 2 + 1.2) * 0.5;
+                lLeg = 0.18 + halfSin * 0.1;
+                rLeg = -0.18 + halfSin * 0.1;
+            } else if (moveIdx === 2) {
+                // 3. Режим кодера (Кисти и пальцы перед собой)
+                bounceY = pulse * -8;
+                lUpper = -0.45 + beatSin * 0.15;
+                lLower = -1.45 + Math.sin(phase * Math.PI * 6) * 0.35;
+                rUpper = 0.45 - beatSin * 0.15;
+                rLower = 1.45 - Math.sin(phase * Math.PI * 6) * 0.35;
+            } else if (moveIdx === 3) {
+                // 4. Логический свитч (Повороты корпуса)
+                torsoTilt = halfSin * 0.28;
+                headTilt = halfSin * 0.15;
+                lUpper = -0.8 + halfSin * 0.9;
+                lLower = lUpper - 0.9;
+                rUpper = 0.8 + halfSin * 0.9;
+                rLower = rUpper + 0.9;
+                lLeg = 0.22;
+                rLeg = -0.22;
+            } else if (moveIdx === 4) {
+                // 5. Финальный буст (Хлопки над головой)
+                bounceY = pulse * -16;
+                const clap = (1 + beatSin) * 0.5; // 0..1
+                lUpper = -2.35 - clap * 0.45;
+                lLower = -2.65 - clap * 0.35;
+                rUpper = 2.35 + clap * 0.45;
+                rLower = 2.65 + clap * 0.35;
+                lLeg = 0.16 + beatCos * 0.14;
+                rLeg = -0.16 - beatCos * 0.14;
+            }
+
+            // Цветовые темы персонажей
+            const themes = {
+                cat: { primary: '#00f0ff', secondary: '#b537f2', body: '#1e293b', glow: 'rgba(0,240,255,0.65)' },
+                dancer: { primary: '#f472b6', secondary: '#00f0ff', body: '#1e1b4b', glow: 'rgba(244,114,182,0.65)' },
+                robot: { primary: '#34d399', secondary: '#38bdf8', body: '#0f172a', glow: 'rgba(52,211,153,0.65)' }
+            };
+            const th = themes[warmupTrainer];
+
+            ctx.save();
+            ctx.translate(cx, cy + bounceY * scale);
+            ctx.scale(scale, scale);
+
+            // Тень на неоновом полу
+            ctx.beginPath();
+            ctx.ellipse(0, 128 - bounceY, 55 - pulse * 6, 12, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
+            ctx.fill();
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // НОГИ
+            const hipY = 46;
+            const drawLeg = (hipX, angle) => {
+                const kneeX = hipX + Math.sin(angle) * 38;
+                const kneeY = hipY + Math.cos(angle) * 38;
+                const footX = kneeX + Math.sin(angle * 0.6) * 38;
+                const footY = kneeY + Math.cos(angle * 0.6) * 38;
+                ctx.strokeStyle = th.secondary;
+                ctx.lineWidth = 14;
+                ctx.beginPath();
+                ctx.moveTo(hipX, hipY);
+                ctx.lineTo(kneeX, kneeY);
+                ctx.lineTo(footX, footY);
+                ctx.stroke();
+
+                // Неоновые кроссовки
+                ctx.fillStyle = th.primary;
+                ctx.beginPath();
+                ctx.roundRect(footX - 12, footY - 4, 24, 11, 5);
+                ctx.fill();
+            };
+            drawLeg(-16, lLeg);
+            drawLeg(16, rLeg);
+
+            // ТОРС (с наклоном)
+            ctx.save();
+            ctx.rotate(torsoTilt);
+
+            ctx.fillStyle = th.body;
+            ctx.strokeStyle = th.primary;
+            ctx.lineWidth = 3.5;
+            ctx.shadowColor = th.glow;
+            ctx.shadowBlur = 14;
+            ctx.beginPath();
+            ctx.roundRect(-28, -28, 56, 76, 16);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Неоновый принт на груди
+            ctx.strokeStyle = th.secondary;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-12, 6);
+            ctx.lineTo(0, -6);
+            ctx.lineTo(12, 6);
+            ctx.lineTo(0, 18);
+            ctx.closePath();
+            ctx.stroke();
+
+            // РУКИ (шарнирные)
+            const drawArm = (shX, shY, uAng, lAng) => {
+                const elbowX = shX + Math.sin(uAng) * 38;
+                const elbowY = shY + Math.cos(uAng) * 38;
+                const handX = elbowX + Math.sin(lAng) * 36;
+                const handY = elbowY + Math.cos(lAng) * 36;
+
+                ctx.strokeStyle = th.primary;
+                ctx.lineWidth = 12;
+                ctx.shadowColor = th.glow;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(shX, shY);
+                ctx.lineTo(elbowX, elbowY);
+                ctx.lineTo(handX, handY);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Кисть
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(handX, handY, 8, 0, Math.PI * 2);
+                ctx.fill();
+            };
+            drawArm(-30, -18 + shoulderOffsetL, lUpper, lLower);
+            drawArm(30, -18 + shoulderOffsetR, rUpper, rLower);
+
+            // ГОЛОВА (3 разных персонажа)
+            ctx.save();
+            ctx.translate(0, -56);
+            ctx.rotate(headTilt);
+
+            if (warmupTrainer === 'cat') {
+                // КИБЕР-КОТ DJ
+                // Уши
+                ctx.fillStyle = th.body;
+                ctx.strokeStyle = th.primary;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-24, -14); ctx.lineTo(-30, -40); ctx.lineTo(-8, -24); ctx.closePath();
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(24, -14); ctx.lineTo(30, -40); ctx.lineTo(8, -24); ctx.closePath();
+                ctx.fill(); ctx.stroke();
+
+                // Голова
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+
+                // Наушники DJ
+                ctx.fillStyle = th.secondary;
+                ctx.beginPath(); ctx.roundRect(-36, -12, 10, 24, 5); ctx.fill();
+                ctx.beginPath(); ctx.roundRect(26, -12, 10, 24, 5); ctx.fill();
+
+                // Неоновые очки
+                ctx.fillStyle = '#00f0ff';
+                ctx.beginPath(); ctx.roundRect(-20, -8, 40, 12, 6); ctx.fill();
+                // Улыбка кота
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 10, 6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+            } else if (warmupTrainer === 'dancer') {
+                // НЕОН-ДЭНСЕР
+                ctx.fillStyle = th.body;
+                ctx.strokeStyle = th.primary;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 27, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+
+                // Стильный неоновый визор
+                ctx.fillStyle = '#f472b6';
+                ctx.shadowColor = 'rgba(244,114,182,0.8)';
+                ctx.shadowBlur = 10;
+                ctx.beginPath(); ctx.roundRect(-21, -9, 42, 13, 6); ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Неоновая повязка / стиль
+                ctx.strokeStyle = '#00f0ff';
+                ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(-24, -15); ctx.lineTo(24, -15); ctx.stroke();
+            } else {
+                // РОБОТ-АССИСТЕНТ
+                // Антенна
+                ctx.strokeStyle = th.primary;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, -42); ctx.stroke();
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.arc(0, -44, 5, 0, Math.PI * 2); ctx.fill();
+
+                // Экран-голова
+                ctx.fillStyle = '#020617';
+                ctx.strokeStyle = th.primary;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath(); ctx.roundRect(-30, -26, 60, 50, 12); ctx.fill(); ctx.stroke();
+
+                // Анимированные глаза-эмодзи на экране
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath(); ctx.arc(-11, -4, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(11, -4, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(0, 8, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+            }
+
+            ctx.restore(); // конец головы
+            ctx.restore(); // конец торса
+            ctx.restore();
+        }
+
+        function animateWarmupStage(now) {
+            if (currentStage === 4 && warmupCanvas.width > 0) {
+                const track = WARMUP_TRACKS[warmupTrackKey];
+                const beatsPerSec = track.bpm / 60;
+
+                if (warmupRunning) {
+                    const dt = Math.min(0.1, (now - warmupLastFrameTime) / 1000);
+                    warmupLastFrameTime = now;
+                    warmupMoveElapsed += dt;
+                    warmupBeatPhase += dt * beatsPerSec;
+
+                    // Триггер 1/8 шагов для Web Audio синтезатора
+                    const step8 = Math.floor(warmupBeatPhase * 2);
+                    if (step8 !== warmupLastStep) {
+                        warmupLastStep = step8;
+                        playWarmupSynthStep(step8 % 8);
+                        if (step8 % 2 === 0) {
+                            warmupBeatIndex = (Math.floor(warmupBeatPhase)) % 4;
+                            updateBeatDots(warmupBeatIndex);
+                            // Всплеск эквалайзера на бит
+                            for (let i = 0; i < warmupEqBars.length; i++) {
+                                warmupEqBars[i] = 0.35 + Math.random() * 0.65;
+                            }
+                            if (warmupMoveIndex === 4) {
+                                spawnWarmupSparks(warmupCanvas.width / 2, warmupCanvas.height * 0.3, 10);
+                            }
+                        }
+                    }
+
+                    // Переход к следующему движению
+                    const curMove = WARMUP_MOVES[warmupMoveIndex];
+                    if (warmupMoveElapsed >= curMove.duration) {
+                        warmupMoveElapsed = 0;
+                        if (warmupMoveIndex < WARMUP_MOVES.length - 1) {
+                            warmupMoveIndex++;
+                            playAssignSound(true);
+                        } else {
+                            // Финал разминки!
+                            stopWarmupPlayback();
+                            warmupCompleteOverlay.classList.remove('hidden');
+                            playVictoryChord();
+                            launchConfetti();
+                        }
+                    }
+                    renderWarmupUI();
+                } else {
+                    warmupLastFrameTime = now;
+                    warmupBeatPhase += 0.012; // Плавный холостой кач
+                }
+
+                // Отрисовка сцены
+                const W = warmupCanvas.width;
+                const H = warmupCanvas.height;
+                wCtx.clearRect(0, 0, W, H);
+
+                // Неоновый пол-сетка
+                const grad = wCtx.createRadialGradient(W / 2, H * 0.55, 20, W / 2, H * 0.55, W * 0.55);
+                grad.addColorStop(0, 'rgba(0, 240, 255, 0.14)');
+                grad.addColorStop(0.5, 'rgba(181, 55, 242, 0.08)');
+                grad.addColorStop(1, 'rgba(4, 7, 18, 0)');
+                wCtx.fillStyle = grad;
+                wCtx.fillRect(0, 0, W, H);
+
+                // Реактивный эквалайзер на фоне
+                const barW = W / warmupEqBars.length;
+                for (let i = 0; i < warmupEqBars.length; i++) {
+                    warmupEqBars[i] = Math.max(0.08, warmupEqBars[i] * 0.92);
+                    const bh = warmupEqBars[i] * H * 0.42;
+                    const eqGrad = wCtx.createLinearGradient(0, H - bh, 0, H);
+                    eqGrad.addColorStop(0, 'rgba(0, 240, 255, 0.35)');
+                    eqGrad.addColorStop(1, 'rgba(181, 55, 242, 0.08)');
+                    wCtx.fillStyle = eqGrad;
+                    wCtx.fillRect(i * barW + 3, H - bh, barW - 6, bh);
+                }
+
+                // Пульсирующие неоновые кольца за тренером
+                const pulseR = 90 + Math.abs(Math.sin(warmupBeatPhase * Math.PI)) * 22;
+                wCtx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
+                wCtx.lineWidth = 2;
+                wCtx.beginPath();
+                wCtx.arc(W / 2, H * 0.52, pulseR, 0, Math.PI * 2);
+                wCtx.stroke();
+
+                // Персонаж-тренер
+                const scale = Math.min(W / 440, H / 320, 1.35);
+                drawWarmupTrainer(wCtx, W / 2, H * 0.52, scale, warmupBeatPhase, warmupMoveIndex);
+
+                // Неоновые искры
+                for (let i = warmupSparks.length - 1; i >= 0; i--) {
+                    const sp = warmupSparks[i];
+                    sp.x += sp.vx;
+                    sp.y += sp.vy;
+                    sp.vy += 0.08;
+                    sp.life -= 0.025;
+                    if (sp.life <= 0) {
+                        warmupSparks.splice(i, 1);
+                    } else {
+                        wCtx.globalAlpha = sp.life;
+                        wCtx.fillStyle = sp.color;
+                        wCtx.beginPath();
+                        wCtx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+                        wCtx.fill();
+                        wCtx.globalAlpha = 1;
+                    }
+                }
+            }
+            requestAnimationFrame(animateWarmupStage);
+        }
+
+        // Обработчики Этапа 4
+        warmupStartPauseBtn.addEventListener('click', () => {
+            if (warmupRunning) {
+                stopWarmupPlayback();
+            } else {
+                startWarmupWithCountdown();
+            }
+        });
+        warmupRestartBtn.addEventListener('click', restartWarmup);
+        warmupReplayBtn.addEventListener('click', () => {
+            restartWarmup();
+            startWarmupWithCountdown();
+        });
+        warmupSkipBtn.addEventListener('click', () => {
+            if (warmupMoveIndex < WARMUP_MOVES.length - 1) {
+                warmupMoveIndex++;
+                warmupMoveElapsed = 0;
+                renderWarmupUI();
+            } else {
+                stopWarmupPlayback();
+                warmupCompleteOverlay.classList.remove('hidden');
+                playVictoryChord();
+                launchConfetti();
+            }
+        });
+        warmupTrackSelect.addEventListener('change', (e) => {
+            warmupTrackKey = e.target.value;
+            showToast(`Выбран трек: ${WARMUP_TRACKS[warmupTrackKey].name}`);
+        });
+        warmupVolumeSlider.addEventListener('input', (e) => {
+            warmupVolume = parseFloat(e.target.value);
+            if (customMp3Audio) customMp3Audio.volume = soundEnabled ? warmupVolume : 0;
+        });
+        warmupMp3Input.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (customMp3Audio) {
+                customMp3Audio.pause();
+                URL.revokeObjectURL(customMp3Url);
+            }
+            customMp3Url = URL.createObjectURL(file);
+            customMp3Audio = new Audio(customMp3Url);
+            customMp3Audio.loop = true;
+            customMp3Audio.volume = soundEnabled ? warmupVolume : 0;
+            customMp3Name.textContent = file.name;
+            customMp3Badge.classList.remove('hidden');
+            showToast(`Загружен трек: ${file.name}`);
+            if (warmupRunning) customMp3Audio.play().catch(() => {});
+        });
+        clearMp3Btn.addEventListener('click', () => {
+            if (customMp3Audio) {
+                customMp3Audio.pause();
+                URL.revokeObjectURL(customMp3Url);
+                customMp3Audio = null;
+                customMp3Url = null;
+            }
+            warmupMp3Input.value = '';
+            customMp3Badge.classList.add('hidden');
+            showToast('Включён встроенный бит');
+        });
+
+    </script>
+    <script src="js/teacher.js"></script>
+</body>
+</html>
